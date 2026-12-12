@@ -1,16 +1,24 @@
 import { AiBadge } from "@samiam/ui";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { CharacterAvatar } from "@/components/character-avatar";
+import { DeleteCharacterButton } from "@/components/delete-character";
 import { getBackend } from "@/lib/server/backend";
 import { requireContext } from "@/lib/server/session";
 
 export const metadata: Metadata = { title: "Your characters" };
 
-export default async function DashboardPage() {
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ deleted?: string }> }) {
+  const { deleted } = await searchParams;
   const ctx = await requireContext();
   const characters = await getBackend().data.listCharacters(ctx);
   return (
     <div>
+      {deleted && (
+        <p role="status" data-testid="deleted-notice" className="mb-6 rounded-2xl bg-accent-soft px-5 py-3 text-sm">
+          Character deleted.
+        </p>
+      )}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-sm text-muted">Welcome, {ctx.user.displayName}</p>
@@ -41,14 +49,26 @@ export default async function DashboardPage() {
           </Link>
         </div>
       ) : (
-        <ul className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3" data-testid="character-list">
           {characters.map((c) => (
-            <li key={c.id} className="rounded-3xl border border-line bg-white p-6">
-              <div className="flex items-center justify-between gap-2">
-                <p className="font-display text-xl">{c.name}</p>
-                <AiBadge />
+            <li key={c.id} className="flex flex-col rounded-3xl border border-line bg-white p-5" data-testid="character-card">
+              <Link href={"/characters/" + c.id} className="flex items-center gap-4" aria-label={"View " + c.name}>
+                <CharacterAvatar name={c.name} appearance={c.appearance} size={64} decorative className="h-16 w-16" />
+                <span className="min-w-0">
+                  <span className="block truncate font-display text-xl">{c.name}</span>
+                  <AiBadge className="mt-1" />
+                </span>
+              </Link>
+              <p className="mt-3 line-clamp-2 min-h-10 text-sm text-muted">{c.tagline ?? "No tagline yet"}</p>
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <Link href={"/characters/" + c.id} className="rounded-full border border-line px-4 py-2 text-sm hover:border-ink">
+                  View
+                </Link>
+                <Link href={"/characters/" + c.id + "/edit"} aria-label={"Edit " + c.name} className="rounded-full border border-line px-4 py-2 text-sm hover:border-ink">
+                  Edit
+                </Link>
+                <DeleteCharacterButton id={c.id} name={c.name} />
               </div>
-              {c.tagline && <p className="mt-2 text-sm text-muted">{c.tagline}</p>}
             </li>
           ))}
         </ul>

@@ -19,7 +19,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <Link href="/dashboard" aria-label="Dashboard">
             <Wordmark />
           </Link>
-          <nav className="flex items-center gap-1 text-sm sm:gap-2">
+          <nav className="flex items-center gap-1 whitespace-nowrap text-sm sm:gap-2">
             <Link href="/dashboard" className="rounded-full px-3 py-2 hover:bg-white">
               Characters
             </Link>

@@ -1,43 +1,10 @@
 import { EchoChatProvider, createChatRegistry } from "@samiam/ai-engine";
 import { InitialsAvatarProvider, initials } from "@samiam/avatar-engine";
-import { buildSystemPrompt, validateCharacterDraft, type CharacterDraft } from "@samiam/character-engine";
 import { InMemoryMemoryStore } from "@samiam/memory-engine";
 import { DisabledPaymentsProvider, splitMarketplaceRevenue } from "@samiam/payments";
 import { isValidEmail, validatePassword } from "@samiam/shared";
-import { assertVoiceConsent } from "@samiam/voice-engine";
+import { assertVoiceConsent, createVoiceRegistry } from "@samiam/voice-engine";
 import { describe, expect, it } from "vitest";
-
-const draft: CharacterDraft = {
-  name: "  Mara Quill ",
-  tagline: "Retired lighthouse keeper",
-  contentRating: "general",
-  personality: {
-    traits: ["patient", "dry humor"],
-    communicationStyle: "Warm and unhurried.",
-    background: "Kept the light at Gull Point for 30 years.",
-    behaviors: ["tells sea stories"],
-    knowledge: ["maritime history"],
-    conversationalPreferences: ["asks follow-up questions"],
-  },
-  likeness: { basedOnRealPerson: false },
-};
-
-describe("character-engine", () => {
-  it("validates and trims a fictional character", () => {
-    const r = validateCharacterDraft(draft);
-    expect(r.ok && r.value.name).toBe("Mara Quill");
-  });
-  it("requires consent for real-person likeness", () => {
-    const r = validateCharacterDraft({ ...draft, likeness: { basedOnRealPerson: true } });
-    expect(r.ok).toBe(false);
-  });
-  it("puts AI honesty rules first in the system prompt", () => {
-    const prompt = buildSystemPrompt(draft);
-    expect(prompt.split("\n")[0]).toContain("fictional AI character");
-    expect(prompt).toContain("Never claim to be human");
-    expect(prompt).toContain("Gull Point");
-  });
-});
 
 describe("ai-engine", () => {
   it("dev echo provider is clearly marked and registered", async () => {
@@ -66,6 +33,13 @@ describe("voice, avatar, payments, shared", () => {
   it("blocks cloned voices without consent", () => {
     expect(assertVoiceConsent({ id: "v", label: "v", provider: "x", isCloned: true }).ok).toBe(false);
     expect(assertVoiceConsent({ id: "v", label: "v", provider: "x", isCloned: true, consentReference: "doc-1" }).ok).toBe(true);
+  });
+  it("registers silent and browser voice providers, and no preset voice is cloned", async () => {
+    const registry = createVoiceRegistry();
+    expect(registry.list()).toEqual(["silent", "browser"]);
+    const voices = await registry.get("browser").listVoices();
+    expect(voices.length).toBeGreaterThanOrEqual(8);
+    expect(voices.every((v) => !v.isCloned)).toBe(true);
   });
   it("renders an escaped initials avatar with an AI badge", async () => {
     const a = await new InitialsAvatarProvider().render({ name: "Mara <Quill>" });

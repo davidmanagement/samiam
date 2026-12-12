@@ -11,7 +11,7 @@ Everything below uses free tiers. Nothing here requires a credit card.
 
 1. Go to https://supabase.com and **Start your project** → sign in with GitHub (`davidmanagement`).
 2. **New project**: name `samiam`, choose a region near your users (e.g. East US), set a strong database password and save it in your password manager (do not share it in chat). Plan: **Free**.
-3. When it's ready, open **SQL Editor** → **New query**, paste the contents of `database/migrations/0001_initial_schema.sql`, and click **Run**. It should finish with "Success. No rows returned".
+3. When it's ready, open **SQL Editor** → **New query**, paste the contents of `database/migrations/0001_initial_schema.sql`, and click **Run**. It should finish with "Success. No rows returned". Then do the same for `database/migrations/0002_character_wizard.sql` (run them in this order; the character wizard needs both).
 4. **Authentication → Sign In / Providers → Email**: keep Email enabled. For the private beta you may leave **Confirm email** on (the app shows "Check your email to confirm"), or turn it off for faster testing.
 5. **Authentication → URL Configuration**: set **Site URL** to your Vercel URL from step 2 (you can come back to this).
 6. **Project Settings → API**: copy the **Project URL** and the **anon public** key. Never use the `service_role` key in the web app.

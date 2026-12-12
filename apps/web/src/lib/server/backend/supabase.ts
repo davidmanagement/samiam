@@ -7,22 +7,24 @@ import {
   validateDisplayName,
   validatePassword,
   type AppUser,
+  type Character,
+  type CharacterInput,
   type CharacterSummary,
-  type CharacterVisibility,
 } from "@samiam/shared";
-import type { Backend } from "./types";
-
-interface CharacterRow {
-  id: string;
-  name: string;
-  tagline: string | null;
-  visibility: CharacterVisibility;
-  created_at: string;
-}
+import { characterFromRow, summaryFromRow, toSavePayload, type CharacterRow } from "./mapping";
+import type { AuthedContext, Backend } from "./types";
 
 interface ProfileRow {
   display_name: string | null;
   created_at: string;
+}
+
+const CHARACTER_SELECT = "id, name, tagline, visibility, created_at, updated_at, character_personalities(*), character_appearances(*), voice_configs(*)";
+
+function friendlySaveError(message: string): string {
+  if (message.includes("character_limit_reached")) return "You've reached the limit of 20 characters. Delete one to make room.";
+  if (message.includes("character_not_found")) return "That character no longer exists.";
+  return "Could not save your character. Please try again.";
 }
 
 /** Supabase Auth (email/password) + Postgres with row-level security. Uses only the public anon key. */
@@ -32,6 +34,24 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
       global: accessToken ? { headers: { Authorization: "Bearer " + accessToken } } : undefined,
     });
+
+  const fetchCharacter = async (ctx: AuthedContext, id: string): Promise<Character | null> => {
+    const { data, error } = await client(ctx.tokens.accessToken)
+      .from("characters")
+      .select(CHARACTER_SELECT)
+      .eq("id", id)
+      .eq("owner_id", ctx.user.id)
+      .maybeSingle<CharacterRow>();
+    if (error) throw new Error("Could not load character: " + error.message);
+    return data ? characterFromRow(data) : null;
+  };
+
+  const save = async (ctx: AuthedContext, id: string | null, input: CharacterInput) => {
+    const { data, error } = await client(ctx.tokens.accessToken).rpc("save_character", { p_id: id, p: toSavePayload(input) });
+    if (error) return err(friendlySaveError(error.message));
+    const saved = await fetchCharacter(ctx, String(data));
+    return saved ? ok(saved) : err("Saved, but could not reload the character.");
+  };
 
   return {
     mode: "supabase",
@@ -92,18 +112,29 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
       async listCharacters(ctx): Promise<CharacterSummary[]> {
         const { data, error } = await client(ctx.tokens.accessToken)
           .from("characters")
-          .select("id, name, tagline, visibility, created_at")
+          .select(CHARACTER_SELECT)
           .eq("owner_id", ctx.user.id)
           .order("created_at", { ascending: false })
           .returns<CharacterRow[]>();
         if (error) throw new Error("Could not load characters: " + error.message);
-        return (data ?? []).map((r) => ({
-          id: r.id,
-          name: r.name,
-          tagline: r.tagline,
-          visibility: r.visibility,
-          createdAt: r.created_at,
-        }));
+        return (data ?? []).map(summaryFromRow);
+      },
+
+      getCharacter: fetchCharacter,
+
+      createCharacter: (ctx, input) => save(ctx, null, input),
+
+      updateCharacter: (ctx, id, input) => save(ctx, id, input),
+
+      async deleteCharacter(ctx, id) {
+        const { data, error } = await client(ctx.tokens.accessToken)
+          .from("characters")
+          .delete()
+          .eq("id", id)
+          .eq("owner_id", ctx.user.id)
+          .select("id");
+        if (error) return err("Could not delete the character. Please try again.");
+        return data && data.length > 0 ? ok(undefined) : err("That character no longer exists.");
       },
 
       async updateProfile(ctx, patch) {

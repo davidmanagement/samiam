@@ -9,6 +9,8 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@samiam/shared": "*"
+    "@samiam/shared": "*",
+    "@samiam/avatar-engine": "*",
+    "@samiam/voice-engine": "*"
   }
 }

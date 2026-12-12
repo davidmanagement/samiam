@@ -2,7 +2,7 @@
 
 **Create AI personalities, honestly.** SamIAm is a platform for designing AI characters with their own appearance, voice, personality, background and memory, and talking with them by text, voice and, later, live video. Creators will be able to publish and earn from their characters, and businesses will be able to build branded AI representatives.
 
-> Status: **Phase 1 (Foundation)**: landing page, sign-up/log-in, protected dashboard and account settings. The character creator and chat arrive in Phase 2. See [docs/ROADMAP.md](docs/ROADMAP.md).
+> Status: **Phase 2 (Character creator)**: landing page, sign-up/log-in, dashboard, settings, and a 7-step wizard to create, view, edit and delete AI characters (look, voice, personality, story, behavior). Chat and memory arrive in Phase 3. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 Landing page: https://davidmanagement.github.io/samiam/
 
@@ -50,7 +50,7 @@ packages/
   voice-engine/      Voice provider interface + consent checks
   avatar-engine/     Avatar provider interface (+ initials avatar)
   payments/          Payments provider interface, plans, revenue split
-database/migrations/ Supabase/Postgres schema with row-level security
+database/migrations/ Supabase/Postgres schema + wizard save function, with row-level security
 docs/                Roadmap, decisions, known issues, costs, deployment
 tests/               unit/, db/ (PGlite), e2e/ (Playwright)
 ~~~

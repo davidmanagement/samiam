@@ -5,7 +5,7 @@ Stages are independently testable. A stage is "done" only when its acceptance te
 | Phase | Name | Scope | Status |
 | --- | --- | --- | --- |
 | 1 | Foundation | Monorepo, provider interfaces, Postgres schema + RLS, auth abstraction (local + Supabase), landing, sign-up/log-in, dashboard, settings, CI, static landing on GitHub Pages | **Done (Dec 12, 2026)** |
-| 2 | Character creator | Multi-step creator (identity, personality, background, appearance via initials/AI image, voice pick), saved to DB, edit/delete, AI label everywhere | Next |
+| 2 | Character creator | 7-step wizard (name, look, voice, personality, story, behavior, review), preset avatars + color options, preset voices with browser preview, content-safety checks, list/view/edit/delete, saved via local or Supabase adapter | **Done (Dec 12, 2026)** |
 | 3 | Text chat + memory | Conversations with one LLM provider (free tier first), streaming, memory extraction/recall, "what do you remember about me" + delete, usage metering | Planned |
 | 4 | Voice | TTS replies and push-to-talk input through the voice-engine interface, per-character voices, cost caps | Planned |
 | 5 | Payments + credits | Free tier, subscription and credit packs via the payments interface, usage ledger, unit-economics dashboard. Needs founder approval for pricing and provider | Planned |
@@ -17,6 +17,16 @@ Stages are independently testable. A stage is "done" only when its acceptance te
 - **30 days:** working MVP with one functioning character, creation, text + voice, auth, initial payments, internal testing.
 - **60 days:** private beta with 25-50 testers, usage and cost analysis.
 - **90 days:** public-launch readiness, first paying customers, documented acquisition plan.
+
+## Phase 2 acceptance (met)
+
+- [x] Create a character through the wizard (name, look, voice with preview, personality sliders + presets, background, behavior, review)
+- [x] List, view, edit and delete characters; owner-only access
+- [x] AI label and fictional/consent rules enforced in UI, server validation and the database
+- [x] Content-safety checks on every free-text field, with minors-related safeguards
+- [x] Local and Supabase adapters (migration 0002 adds the wizard fields and an atomic save function)
+- [x] Unit, DB and desktop + mobile e2e tests; CI green
+- [ ] Supabase adapter exercised against a live project (blocked on the founder creating the free project; see KNOWN_ISSUES K-1)
 
 ## Phase 1 acceptance (met)
 

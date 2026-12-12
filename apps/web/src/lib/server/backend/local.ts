@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID, scrypt as scryptCb, timingSafeEqua
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import {
+  MAX_CHARACTERS_PER_USER,
   err,
   isValidEmail,
   normalizeEmail,
@@ -9,6 +10,8 @@ import {
   validateDisplayName,
   validatePassword,
   type AppUser,
+  type Character,
+  type CharacterInput,
   type CharacterSummary,
 } from "@samiam/shared";
 import type { Backend, SessionTokens } from "./types";
@@ -33,7 +36,7 @@ interface StoredSession {
   expiresAt: string;
 }
 
-interface StoredCharacter extends CharacterSummary {
+interface StoredCharacter extends Character {
   ownerId: string;
 }
 
@@ -60,6 +63,21 @@ const toAppUser = (u: StoredUser): AppUser => ({
   email: u.email,
   displayName: u.displayName,
   createdAt: u.createdAt,
+});
+
+const toCharacter = (c: StoredCharacter): Character => {
+  const copy: Partial<StoredCharacter> = structuredClone(c);
+  delete copy.ownerId;
+  return copy as Character;
+};
+
+const toSummary = (c: StoredCharacter): CharacterSummary => ({
+  id: c.id,
+  name: c.name,
+  tagline: c.tagline || null,
+  visibility: c.visibility,
+  createdAt: c.createdAt,
+  appearance: { ...c.appearance },
 });
 
 class JsonFileStore {
@@ -172,9 +190,63 @@ export function createLocalBackend(file: string): Backend {
           (db) =>
             db.characters
               .filter((c) => c.ownerId === ctx.user.id)
-              .map(({ id, name, tagline, visibility, createdAt }) => ({ id, name, tagline, visibility, createdAt })),
+              .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+              .map(toSummary),
           false,
         );
+      },
+
+      async getCharacter(ctx, id) {
+        return store.run((db) => {
+          const c = db.characters.find((x) => x.id === id && x.ownerId === ctx.user.id);
+          return c ? toCharacter(c) : null;
+        }, false);
+      },
+
+      async createCharacter(ctx, input: CharacterInput) {
+        return store.run((db) => {
+          if (db.characters.filter((c) => c.ownerId === ctx.user.id).length >= MAX_CHARACTERS_PER_USER) {
+            return err("You've reached the limit of " + MAX_CHARACTERS_PER_USER + " characters. Delete one to make room.");
+          }
+          const now = new Date().toISOString();
+          const stored: StoredCharacter = {
+            ...structuredClone(input),
+            id: randomUUID(),
+            ownerId: ctx.user.id,
+            visibility: "private",
+            createdAt: now,
+            updatedAt: now,
+            fictionalConfirmed: true,
+          };
+          db.characters.push(stored);
+          return ok(toCharacter(stored));
+        }, true);
+      },
+
+      async updateCharacter(ctx, id, input: CharacterInput) {
+        return store.run((db) => {
+          const idx = db.characters.findIndex((x) => x.id === id && x.ownerId === ctx.user.id);
+          if (idx < 0) return err("That character no longer exists.");
+          const prev = db.characters[idx];
+          db.characters[idx] = {
+            ...structuredClone(input),
+            id: prev.id,
+            ownerId: prev.ownerId,
+            visibility: prev.visibility,
+            createdAt: prev.createdAt,
+            updatedAt: new Date().toISOString(),
+            fictionalConfirmed: true,
+          };
+          return ok(toCharacter(db.characters[idx]));
+        }, true);
+      },
+
+      async deleteCharacter(ctx, id) {
+        return store.run((db) => {
+          const before = db.characters.length;
+          db.characters = db.characters.filter((x) => !(x.id === id && x.ownerId === ctx.user.id));
+          return db.characters.length < before ? ok(undefined) : err("That character no longer exists.");
+        }, true);
       },
 
       async updateProfile(ctx, patch) {

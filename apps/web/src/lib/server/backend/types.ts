@@ -1,4 +1,4 @@
-import type { AppUser, CharacterSummary, Result } from "@samiam/shared";
+import type { AppUser, Character, CharacterInput, CharacterSummary, Result } from "@samiam/shared";
 
 export type BackendMode = "local" | "supabase";
 
@@ -28,9 +28,16 @@ export interface AuthedContext {
   tokens: SessionTokens;
 }
 
-/** Data abstraction for the signed-in user's records. */
+/**
+ * Data abstraction for the signed-in user's records.
+ * Character inputs are validated (including content safety) BEFORE they reach an adapter.
+ */
 export interface DataAdapter {
   listCharacters(ctx: AuthedContext): Promise<CharacterSummary[]>;
+  getCharacter(ctx: AuthedContext, id: string): Promise<Character | null>;
+  createCharacter(ctx: AuthedContext, input: CharacterInput): Promise<Result<Character>>;
+  updateCharacter(ctx: AuthedContext, id: string, input: CharacterInput): Promise<Result<Character>>;
+  deleteCharacter(ctx: AuthedContext, id: string): Promise<Result<void>>;
   updateProfile(ctx: AuthedContext, patch: { displayName: string }): Promise<Result<AppUser>>;
 }
 

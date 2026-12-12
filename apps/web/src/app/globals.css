@@ -17,6 +17,8 @@
 }
 
 html {
+  /* keep focused fields clear of the wizard's sticky action bar */
+  scroll-padding-bottom: 6rem;
   background: var(--color-paper);
   color: var(--color-ink);
 }
