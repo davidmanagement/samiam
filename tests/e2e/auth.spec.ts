@@ -10,6 +10,26 @@ test("landing page presents the product and its AI-honesty principles", async ({
   await expect(page.getByText("AI character").first()).toBeVisible();
 });
 
+test("landing page shows the founder welcome video, muted and autoplaying, with the AI disclosure", async ({ page }) => {
+  await page.goto("/");
+  const video = page.locator('[data-testid="welcome-video"] video');
+  await expect(video).toHaveCount(1);
+  await expect(video).toHaveAttribute("autoplay", "");
+  await expect(video).toHaveJSProperty("muted", true);
+  await expect(video).toHaveAttribute("playsinline", "");
+  await expect(video).toHaveAttribute("src", "/welcome.mp4");
+  await expect(video).toHaveAttribute("poster", "/welcome-poster.jpg");
+  await expect(
+    page.getByText("AI-generated avatar and voice of founder David Findley, used with his permission."),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Tap for sound" })).toBeVisible();
+  await page.getByText("Read transcript").click();
+  await expect(page.getByText("Hi, I'm David Findley, the founder of SamIAm.", { exact: false })).toBeVisible();
+  const res = await page.request.get("/welcome.mp4");
+  expect(res.status()).toBe(200);
+  expect(res.headers()["content-type"]).toContain("video/mp4");
+});
+
 test("protected pages redirect to login when signed out", async ({ page }) => {
   await page.goto("/dashboard");
   await expect(page).toHaveURL(/\/login$/);

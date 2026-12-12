@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { AiBadge } from "./ai-badge";
 import { Wordmark } from "./wordmark";
 
@@ -11,6 +12,8 @@ export interface LandingProps {
   secondaryCta: Cta;
   headerLink?: Cta;
   statusNote?: string;
+  /** Optional media (e.g. the founder welcome video) shown in the hero; the example character moves below. */
+  heroMedia?: ReactNode;
 }
 
 const steps = [
@@ -92,7 +95,7 @@ function CharacterPreview() {
   );
 }
 
-export function Landing({ primaryCta, secondaryCta, headerLink, statusNote }: LandingProps) {
+export function Landing({ primaryCta, secondaryCta, headerLink, statusNote, heroMedia }: LandingProps) {
   return (
     <div className="min-h-screen bg-paper font-sans text-ink antialiased">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
@@ -113,7 +116,7 @@ export function Landing({ primaryCta, secondaryCta, headerLink, statusNote }: La
 
       <main id="top">
         <section className="mx-auto grid max-w-6xl items-center gap-14 px-6 pb-24 pt-8 md:grid-cols-[1.1fr_1fr] md:pt-16">
-          <div>
+          <div className={heroMedia ? "order-2 md:order-1" : undefined}>
             <p className="mb-6 inline-flex rounded-full border border-line bg-white/70 px-3 py-1 text-xs uppercase tracking-[0.18em] text-muted">
               AI personalities, honestly made
             </p>
@@ -130,8 +133,14 @@ export function Landing({ primaryCta, secondaryCta, headerLink, statusNote }: La
             </div>
             {statusNote && <p className="mt-5 text-sm text-muted">{statusNote}</p>}
           </div>
-          <CharacterPreview />
+          {heroMedia ? <div className="order-1 md:order-2">{heroMedia}</div> : <CharacterPreview />}
         </section>
+
+        {heroMedia && (
+          <section className="mx-auto max-w-6xl px-6 pb-24">
+            <CharacterPreview />
+          </section>
+        )}
 
         <section className="border-y border-line bg-white/50">
           <div className="mx-auto max-w-6xl px-6 py-20">
