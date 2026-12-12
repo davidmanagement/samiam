@@ -39,6 +39,7 @@ export function WelcomeVideo() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [soundOn, setSoundOn] = useState(false);
   const [blocked, setBlocked] = useState(false);
+  const [nativeControls, setNativeControls] = useState(false);
   // The transcript is only put in the page once opened, so its text can't collide with other page text.
   const [transcriptOpen, setTranscriptOpen] = useState(false);
 
@@ -77,7 +78,11 @@ export function WelcomeVideo() {
       p.then(() => setBlocked(false)).catch(() => {
         v.muted = true;
         setSoundOn(false);
-        v.play().then(() => setBlocked(false)).catch(() => setBlocked(true));
+        v.play().then(() => setBlocked(false)).catch(() => {
+          // Some browsers (e.g. DuckDuckGo) refuse scripted play entirely; hand over to native controls.
+          setBlocked(false);
+          setNativeControls(true);
+        });
       });
     }
   };
@@ -94,10 +99,10 @@ export function WelcomeVideo() {
           muted
           playsInline
           preload="auto"
-          controls={soundOn}
+          controls={soundOn || blocked || nativeControls}
           aria-label="Welcome video from founder David Findley (AI-generated avatar and voice)"
         />
-        {!soundOn && !blocked && (
+        {!soundOn && !blocked && !nativeControls && (
           <button
             type="button"
             onClick={enableSound}
@@ -114,7 +119,7 @@ export function WelcomeVideo() {
             type="button"
             onClick={startPlayback}
             aria-label="Play welcome video with sound"
-            className="absolute inset-0 flex items-center justify-center bg-ink/30"
+            className="absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center"
           >
             <span className="inline-flex items-center gap-2 rounded-full bg-white/95 px-5 py-2.5 text-sm font-medium text-ink shadow-lg">
               <span aria-hidden="true">▶</span> Play with sound

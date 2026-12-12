@@ -180,3 +180,6 @@ Format: what changed · why · expected benefit · downside · reversible?
 - **Downside:** signed-in users who type the site address now see the homepage instead of going straight to the dashboard; the dashboard is one click away.
 - **Reversible:** yes.
 - **Approved by:** owner (Dec 12, 2026, v2 approval).
+
+## D-035 — Welcome video falls back to native controls (2026-12-12)
+DuckDuckGo desktop blocks even muted autoplay and scripted play(), so the "Play with sound" overlay did nothing. When autoplay is blocked the video now shows the browser's native controls, the overlay no longer covers them, and if a scripted play still fails the overlay is removed so native controls take over.
