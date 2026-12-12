@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { signOutAction } from "@/app/actions/auth";
 import { getBackend } from "@/lib/server/backend";
 import { requireContext } from "@/lib/server/session";
+import { globalDailyCap } from "@/lib/server/ai";
+import { LimitForm } from "./limit-form";
 import { ProfileForm } from "./profile-form";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -17,6 +19,13 @@ export default async function SettingsPage() {
         <h2 className="text-lg font-medium">Profile</h2>
         <div className="mt-6">
           <ProfileForm displayName={user.displayName} />
+        </div>
+      </section>
+
+      <section className="rounded-3xl border border-line bg-white p-6 sm:p-8">
+        <h2 className="text-lg font-medium">Usage</h2>
+        <div className="mt-6">
+          <LimitForm value={user.dailyMessageCap} max={globalDailyCap()} />
         </div>
       </section>
 
@@ -41,7 +50,7 @@ export default async function SettingsPage() {
         <h2 className="text-lg font-medium">Privacy and safety</h2>
         <ul className="mt-4 list-disc space-y-2 pl-5 text-sm text-muted">
           <li>Your characters and conversations are private unless you choose to publish them.</li>
-          <li>You will be able to view and delete anything a character remembers about you.</li>
+          <li>You can view and delete anything a character remembers about you from its Memories page.</li>
           <li>Every character is labeled as AI and will say so if asked.</li>
           <li>Accounts are for adults 18 and over during early access.</li>
         </ul>

@@ -2,7 +2,7 @@
 
 **Create AI personalities, honestly.** SamIAm is a platform for designing AI characters with their own appearance, voice, personality, background and memory, and talking with them by text, voice and, later, live video. Creators will be able to publish and earn from their characters, and businesses will be able to build branded AI representatives.
 
-> Status: **Phase 2 (Character creator)**: landing page, sign-up/log-in, dashboard, settings, and a 7-step wizard to create, view, edit and delete AI characters (look, voice, personality, story, behavior). Chat and memory arrive in Phase 3. See [docs/ROADMAP.md](docs/ROADMAP.md).
+> Status: **Phase 3 (AI interaction)**: create AI characters with a 7-step wizard, then chat with them by text or voice. Replies stream, characters remember you across conversations (you can view and delete what they remember), and every reply is labeled AI. Without an API key, chat runs on a free built-in stand-in; add an OpenAI or Gemini key to switch on a real model ([docs/deployment/DEPLOYMENT.md](docs/deployment/DEPLOYMENT.md) section 6). See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 Landing page: https://davidmanagement.github.io/samiam/
 

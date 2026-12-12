@@ -110,12 +110,19 @@ export function CharacterWizard({ mode, characterId, initial }: { mode: "create"
                   disabled={!reachable}
                   aria-current={current ? "step" : undefined}
                   onClick={() => goTo(i)}
+                  data-state={current ? "current" : reachable ? "done" : "upcoming"}
                   className={
-                    "w-full rounded-full px-3 py-2 text-sm transition " +
-                    (current ? "bg-ink text-paper" : reachable ? "bg-white text-ink hover:bg-accent-soft" : "bg-transparent text-muted")
+                    "w-full rounded-full border px-3 py-2 text-sm font-medium " +
+                    (current
+                      ? "border-ink bg-ink text-paper"
+                      : reachable
+                        ? "border-accent/40 bg-accent-soft text-ink hover:border-accent"
+                        : "border-line bg-transparent text-muted")
                   }
                 >
-                  <span className="mr-1.5 text-xs opacity-60">{i + 1}</span>
+                  <span aria-hidden className={"mr-1.5 text-xs " + (current ? "text-paper/70" : reachable ? "text-accent" : "")}>
+                    {reachable && !current ? "✓" : i + 1}
+                  </span>
                   {s.label}
                 </button>
               </li>

@@ -1,40 +1,14 @@
 import { ProviderRegistry } from "@samiam/shared";
+import { StandInChatProvider } from "./standin";
+import type { ChatModelProvider, ChatRequest, ChatStreamEvent } from "./types";
+import { collectStream, estimateMessagesTokens, estimateTokens } from "./util";
 
-export type ChatRole = "system" | "user" | "assistant";
-
-export interface ChatMessage {
-  role: ChatRole;
-  content: string;
-}
-
-export interface ChatRequest {
-  messages: ChatMessage[];
-  maxOutputTokens?: number;
-  temperature?: number;
-}
-
-export interface ChatUsage {
-  inputTokens: number;
-  outputTokens: number;
-}
-
-export interface ChatResponse {
-  content: string;
-  usage: ChatUsage;
-  provider: string;
-  model: string;
-}
-
-/** Any LLM vendor (OpenAI, Anthropic, xAI, Groq, local models...) implements this. */
-export interface ChatModelProvider {
-  readonly id: string;
-  generate(request: ChatRequest): Promise<ChatResponse>;
-}
-
-/** Rough token estimate (about 4 characters per token) for budgeting before a real tokenizer is wired in. */
-export function estimateTokens(text: string): number {
-  return Math.ceil(text.length / 4);
-}
+export * from "./types";
+export * from "./util";
+export * from "./standin";
+export * from "./openai";
+export * from "./gemini";
+export * from "./env";
 
 /**
  * Development-only provider: no network, no cost, deterministic.
@@ -42,20 +16,23 @@ export function estimateTokens(text: string): number {
  */
 export class EchoChatProvider implements ChatModelProvider {
   readonly id = "echo";
+  readonly model = "echo-1";
+  readonly pricing = { inputPerMillionUsd: 0, outputPerMillionUsd: 0 };
+  readonly isStandIn = true;
 
-  async generate(request: ChatRequest): Promise<ChatResponse> {
+  async *stream(request: ChatRequest): AsyncGenerator<ChatStreamEvent> {
     const lastUser = [...request.messages].reverse().find((m) => m.role === "user");
     const content = "[dev echo] " + (lastUser ? lastUser.content : "(no user message)");
-    const input = request.messages.reduce((sum, m) => sum + estimateTokens(m.content), 0);
-    return {
-      content,
-      usage: { inputTokens: input, outputTokens: estimateTokens(content) },
-      provider: this.id,
-      model: "echo-1",
-    };
+    yield { type: "delta", text: content };
+    yield { type: "done", usage: { inputTokens: estimateMessagesTokens(request.messages), outputTokens: estimateTokens(content) }, model: this.model };
+  }
+
+  generate(request: ChatRequest) {
+    return collectStream(this, request);
   }
 }
 
+/** Keyless providers only; OpenAI and Gemini are created from env by createChatProviderFromEnv. */
 export function createChatRegistry(): ProviderRegistry<ChatModelProvider> {
-  return new ProviderRegistry<ChatModelProvider>("chat model").register(new EchoChatProvider());
+  return new ProviderRegistry<ChatModelProvider>("chat model").register(new EchoChatProvider()).register(new StandInChatProvider());
 }

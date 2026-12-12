@@ -13,7 +13,12 @@ import {
   type Character,
   type CharacterInput,
   type CharacterSummary,
+  type ChatMessageRecord,
+  type Conversation,
+  type MemoryItem,
+  type UsageRecordInput,
 } from "@samiam/shared";
+import { titleFrom, validateMessageCap } from "./common";
 import type { Backend, SessionTokens } from "./types";
 
 /**
@@ -28,6 +33,7 @@ interface StoredUser {
   passwordHash: string;
   salt: string;
   createdAt: string;
+  dailyMessageCap?: number | null;
 }
 
 interface StoredSession {
@@ -40,15 +46,39 @@ interface StoredCharacter extends Character {
   ownerId: string;
 }
 
+interface StoredConversation extends Conversation {
+  ownerId: string;
+}
+
+interface StoredMessage extends ChatMessageRecord {
+  inputTokens?: number;
+  outputTokens?: number;
+  costMicros?: number;
+}
+
+interface StoredMemory extends MemoryItem {
+  ownerId: string;
+}
+
+interface StoredUsage extends UsageRecordInput {
+  id: string;
+  ownerId: string;
+  createdAt: string;
+}
+
 interface DbShape {
   version: 1;
   users: StoredUser[];
   sessions: StoredSession[];
   characters: StoredCharacter[];
+  conversations: StoredConversation[];
+  messages: StoredMessage[];
+  memories: StoredMemory[];
+  usage: StoredUsage[];
 }
 
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
-const empty = (): DbShape => ({ version: 1, users: [], sessions: [], characters: [] });
+const empty = (): DbShape => ({ version: 1, users: [], sessions: [], characters: [], conversations: [], messages: [], memories: [], usage: [] });
 
 function scrypt(password: string, salt: Buffer): Promise<Buffer> {
   return new Promise((resolve, reject) =>
@@ -63,6 +93,21 @@ const toAppUser = (u: StoredUser): AppUser => ({
   email: u.email,
   displayName: u.displayName,
   createdAt: u.createdAt,
+  dailyMessageCap: u.dailyMessageCap ?? null,
+});
+
+const strip = <T extends { ownerId: string }>(row: T): Omit<T, "ownerId"> => {
+  const copy: Partial<T> = { ...row };
+  delete copy.ownerId;
+  return copy as Omit<T, "ownerId">;
+};
+
+const toMessage = (m: StoredMessage): ChatMessageRecord => ({
+  id: m.id,
+  conversationId: m.conversationId,
+  role: m.role,
+  content: m.content,
+  createdAt: m.createdAt,
 });
 
 const toCharacter = (c: StoredCharacter): Character => {
@@ -87,7 +132,8 @@ class JsonFileStore {
 
   private async load(): Promise<DbShape> {
     try {
-      return JSON.parse(await fs.readFile(this.file, "utf8")) as DbShape;
+      // Files from earlier phases lack the chat collections; fill them in.
+      return { ...empty(), ...(JSON.parse(await fs.readFile(this.file, "utf8")) as Partial<DbShape>) } as DbShape;
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code === "ENOENT") return empty();
       throw e;
@@ -96,7 +142,7 @@ class JsonFileStore {
 
   private async save(db: DbShape): Promise<void> {
     await fs.mkdir(path.dirname(this.file), { recursive: true });
-    const tmp = this.file + "." + process.pid + ".tmp";
+    const tmp = this.file + "." + process.pid + "." + randomUUID() + ".tmp";
     await fs.writeFile(tmp, JSON.stringify(db, null, 2), { mode: 0o600 });
     await fs.rename(tmp, this.file);
   }
@@ -114,8 +160,26 @@ class JsonFileStore {
   }
 }
 
+type Store = Pick<JsonFileStore, "run">;
+const STORES = Symbol.for("samiam.localJsonStores");
+
+/**
+ * One store (and one write queue) per file for the whole process. Next.js can bundle this module into
+ * several server chunks (pages, server actions, route handlers); without this they would write concurrently.
+ */
+function storeFor(file: string): Store {
+  const g = globalThis as typeof globalThis & { [STORES]?: Map<string, Store> };
+  const stores = (g[STORES] ??= new Map<string, Store>());
+  let store = stores.get(file);
+  if (!store) {
+    store = new JsonFileStore(file);
+    stores.set(file, store);
+  }
+  return store;
+}
+
 export function createLocalBackend(file: string): Backend {
-  const store = new JsonFileStore(file);
+  const store = storeFor(file);
 
   const newSession = (db: DbShape, userId: string): SessionTokens => {
     const token = randomBytes(32).toString("base64url");
@@ -245,19 +309,175 @@ export function createLocalBackend(file: string): Backend {
         return store.run((db) => {
           const before = db.characters.length;
           db.characters = db.characters.filter((x) => !(x.id === id && x.ownerId === ctx.user.id));
-          return db.characters.length < before ? ok(undefined) : err("That character no longer exists.");
+          if (db.characters.length === before) return err("That character no longer exists.");
+          // Cascade like the database: conversations, their messages, and memories go with the character.
+          const gone = new Set(db.conversations.filter((c) => c.characterId === id && c.ownerId === ctx.user.id).map((c) => c.id));
+          db.conversations = db.conversations.filter((c) => !gone.has(c.id));
+          db.messages = db.messages.filter((m) => !gone.has(m.conversationId));
+          db.memories = db.memories.filter((m) => !(m.characterId === id && m.ownerId === ctx.user.id));
+          for (const u of db.usage) if (gone.has(u.conversationId)) u.conversationId = "";
+          return ok(undefined);
         }, true);
       },
 
       async updateProfile(ctx, patch) {
-        const nameError = validateDisplayName(patch.displayName);
-        if (nameError) return err(nameError);
+        if (patch.displayName !== undefined) {
+          const nameError = validateDisplayName(patch.displayName);
+          if (nameError) return err(nameError);
+        }
+        if (patch.dailyMessageCap !== undefined) {
+          const capError = validateMessageCap(patch.dailyMessageCap);
+          if (capError) return err(capError);
+        }
         return store.run((db) => {
           const user = db.users.find((u) => u.id === ctx.user.id);
           if (!user) return err("Account not found.");
-          user.displayName = patch.displayName.trim();
+          if (patch.displayName !== undefined) user.displayName = patch.displayName.trim();
+          if (patch.dailyMessageCap !== undefined) user.dailyMessageCap = patch.dailyMessageCap;
           return ok(toAppUser(user));
         }, true);
+      },
+
+      async listConversations(ctx, characterId) {
+        return store.run(
+          (db) =>
+            db.conversations
+              .filter((c) => c.ownerId === ctx.user.id && (!characterId || c.characterId === characterId))
+              .map((c) => {
+                const ch = db.characters.find((x) => x.id === c.characterId);
+                return ch ? { ...strip(c), characterName: ch.name, characterAppearance: { ...ch.appearance } } : null;
+              })
+              .filter((c): c is NonNullable<typeof c> => c !== null)
+              .sort((a, b) => (b.lastMessageAt ?? b.createdAt).localeCompare(a.lastMessageAt ?? a.createdAt)),
+          false,
+        );
+      },
+
+      async createConversation(ctx, characterId) {
+        return store.run((db) => {
+          if (!db.characters.some((c) => c.id === characterId && c.ownerId === ctx.user.id)) return err("That character no longer exists.");
+          const conv: StoredConversation = {
+            id: randomUUID(),
+            ownerId: ctx.user.id,
+            characterId,
+            title: null,
+            summary: null,
+            summarizedCount: 0,
+            createdAt: new Date().toISOString(),
+            lastMessageAt: null,
+          };
+          db.conversations.push(conv);
+          return ok(strip(conv));
+        }, true);
+      },
+
+      async getConversation(ctx, id) {
+        return store.run((db) => {
+          const c = db.conversations.find((x) => x.id === id && x.ownerId === ctx.user.id);
+          return c ? strip(c) : null;
+        }, false);
+      },
+
+      async deleteConversation(ctx, id) {
+        return store.run((db) => {
+          const before = db.conversations.length;
+          db.conversations = db.conversations.filter((x) => !(x.id === id && x.ownerId === ctx.user.id));
+          if (db.conversations.length === before) return err("That conversation no longer exists.");
+          db.messages = db.messages.filter((m) => m.conversationId !== id);
+          for (const m of db.memories) if (m.conversationId === id) m.conversationId = null;
+          return ok(undefined);
+        }, true);
+      },
+
+      async listMessages(ctx, conversationId) {
+        return store.run((db) => {
+          if (!db.conversations.some((c) => c.id === conversationId && c.ownerId === ctx.user.id)) return [];
+          return db.messages.filter((m) => m.conversationId === conversationId).map(toMessage);
+        }, false);
+      },
+
+      async appendMessage(ctx, conversationId, message) {
+        return store.run((db) => {
+          const conv = db.conversations.find((c) => c.id === conversationId && c.ownerId === ctx.user.id);
+          if (!conv) return err("That conversation no longer exists.");
+          const now = new Date().toISOString();
+          const stored: StoredMessage = {
+            id: randomUUID(),
+            conversationId,
+            role: message.role,
+            content: message.content.slice(0, 8000),
+            createdAt: now,
+            inputTokens: message.inputTokens,
+            outputTokens: message.outputTokens,
+            costMicros: message.costMicros,
+          };
+          db.messages.push(stored);
+          conv.lastMessageAt = now;
+          if (!conv.title && message.role === "user") conv.title = titleFrom(message.content);
+          return ok(toMessage(stored));
+        }, true);
+      },
+
+      async updateConversationSummary(ctx, conversationId, summary, summarizedCount) {
+        return store.run((db) => {
+          const conv = db.conversations.find((c) => c.id === conversationId && c.ownerId === ctx.user.id);
+          if (!conv) return err("That conversation no longer exists.");
+          conv.summary = summary.slice(0, 2000);
+          conv.summarizedCount = summarizedCount;
+          return ok(undefined);
+        }, true);
+      },
+
+      async listMemories(ctx, characterId) {
+        return store.run(
+          (db) =>
+            db.memories
+              .filter((m) => m.ownerId === ctx.user.id && m.characterId === characterId)
+              .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+              .map(strip),
+          false,
+        );
+      },
+
+      async saveMemory(ctx, memory) {
+        return store.run((db) => {
+          if (!db.characters.some((c) => c.id === memory.characterId && c.ownerId === ctx.user.id)) return err("That character no longer exists.");
+          if (memory.key) {
+            db.memories = db.memories.filter((m) => !(m.ownerId === ctx.user.id && m.characterId === memory.characterId && m.key === memory.key));
+          }
+          const stored: StoredMemory = { ...memory, content: memory.content.slice(0, 500), id: randomUUID(), ownerId: ctx.user.id, createdAt: new Date().toISOString() };
+          db.memories.push(stored);
+          return ok(strip(stored));
+        }, true);
+      },
+
+      async deleteMemory(ctx, id) {
+        return store.run((db) => {
+          const before = db.memories.length;
+          db.memories = db.memories.filter((m) => !(m.id === id && m.ownerId === ctx.user.id));
+          return db.memories.length < before ? ok(undefined) : err("That memory was already forgotten.");
+        }, true);
+      },
+
+      async clearMemories(ctx, characterId) {
+        return store.run((db) => {
+          const before = db.memories.length;
+          db.memories = db.memories.filter((m) => !(m.ownerId === ctx.user.id && m.characterId === characterId));
+          return ok(before - db.memories.length);
+        }, true);
+      },
+
+      async recordUsage(ctx, usage) {
+        return store.run((db) => {
+          if (!db.conversations.some((c) => c.id === usage.conversationId && c.ownerId === ctx.user.id)) return err("That conversation no longer exists.");
+          db.usage.push({ ...usage, id: randomUUID(), ownerId: ctx.user.id, createdAt: new Date().toISOString() });
+          return ok(undefined);
+        }, true);
+      },
+
+      async countChatUsageSince(ctx, since) {
+        const iso = since.toISOString();
+        return store.run((db) => db.usage.filter((u) => u.ownerId === ctx.user.id && u.kind === "chat" && u.createdAt >= iso).length, false);
       },
     },
   };

@@ -6,6 +6,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CharacterAvatar } from "@/components/character-avatar";
+import { startConversationAction } from "@/app/actions/chat";
+import { ConversationList } from "@/components/chat/conversation-list";
 import { DeleteCharacterButton } from "@/components/delete-character";
 import { VoicePreviewButton } from "@/components/voice-preview";
 import { getBackend } from "@/lib/server/backend";
@@ -19,8 +21,10 @@ export default async function CharacterPage({ params }: { params: Promise<{ id: 
   const { id } = await params;
   const ctx = await requireContext();
   if (!ID_RE.test(id)) notFound();
-  const c = await getBackend().data.getCharacter(ctx, id);
+  const data = getBackend().data;
+  const c = await data.getCharacter(ctx, id);
   if (!c) notFound();
+  const [conversations, memories] = await Promise.all([data.listConversations(ctx, id), data.listMemories(ctx, id)]);
 
   const voice = getVoicePreset(c.voice.presetId);
   const tone = TONES.find((t) => t.id === c.behavior.tone)?.label ?? c.behavior.tone;
@@ -49,7 +53,13 @@ export default async function CharacterPage({ params }: { params: Promise<{ id: 
             ))}
           </div>
           <div className="mt-6 flex flex-wrap items-center gap-3">
-            <Link href={"/characters/" + c.id + "/edit"} className="rounded-full bg-ink px-5 py-2.5 text-sm font-medium text-paper hover:bg-accent">
+            <form action={startConversationAction}>
+              <input type="hidden" name="characterId" value={c.id} />
+              <button type="submit" className="rounded-full bg-ink px-5 py-2.5 text-sm font-medium text-paper hover:bg-accent">
+                Start a conversation
+              </button>
+            </form>
+            <Link href={"/characters/" + c.id + "/edit"} className="rounded-full border border-line px-5 py-2.5 text-sm font-medium hover:border-ink">
               Edit
             </Link>
             <DeleteCharacterButton id={c.id} name={c.name} />
@@ -103,11 +113,23 @@ export default async function CharacterPage({ params }: { params: Promise<{ id: 
         </section>
       </div>
 
-      <section className="rounded-3xl bg-ink px-6 py-6 text-paper sm:px-8">
-        <p className="font-medium">Conversations are coming next.</p>
-        <p className="mt-1 text-sm text-paper/70">
-          Soon you&apos;ll be able to talk with {c.name} by text and voice. {AI_DISCLOSURE_TEXT}
-        </p>
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="font-display text-2xl">Conversations</h2>
+            <p className="mt-1 text-sm text-muted">{AI_DISCLOSURE_TEXT}</p>
+          </div>
+          <Link href={"/characters/" + c.id + "/memories"} className="rounded-full border border-line bg-white px-4 py-2 text-sm hover:border-ink" data-testid="memories-link">
+            What {c.name} remembers ({memories.length})
+          </Link>
+        </div>
+        {conversations.length ? (
+          <ConversationList items={conversations} showCharacter={false} />
+        ) : (
+          <p className="rounded-3xl border border-dashed border-line bg-white/60 p-6 text-sm text-muted">
+            No conversations yet. Start one above, by text or with your voice.
+          </p>
+        )}
       </section>
     </div>
   );

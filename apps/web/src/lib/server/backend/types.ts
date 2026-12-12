@@ -1,4 +1,17 @@
-import type { AppUser, Character, CharacterInput, CharacterSummary, Result } from "@samiam/shared";
+import type {
+  AppUser,
+  Character,
+  CharacterInput,
+  CharacterSummary,
+  ChatMessageRecord,
+  Conversation,
+  ConversationListItem,
+  MemoryItem,
+  NewChatMessage,
+  NewMemoryItem,
+  Result,
+  UsageRecordInput,
+} from "@samiam/shared";
 
 export type BackendMode = "local" | "supabase";
 
@@ -38,7 +51,35 @@ export interface DataAdapter {
   createCharacter(ctx: AuthedContext, input: CharacterInput): Promise<Result<Character>>;
   updateCharacter(ctx: AuthedContext, id: string, input: CharacterInput): Promise<Result<Character>>;
   deleteCharacter(ctx: AuthedContext, id: string): Promise<Result<void>>;
-  updateProfile(ctx: AuthedContext, patch: { displayName: string }): Promise<Result<AppUser>>;
+  updateProfile(ctx: AuthedContext, patch: ProfilePatch): Promise<Result<AppUser>>;
+
+  // Conversations and messages (Phase 3)
+  listConversations(ctx: AuthedContext, characterId?: string): Promise<ConversationListItem[]>;
+  createConversation(ctx: AuthedContext, characterId: string): Promise<Result<Conversation>>;
+  getConversation(ctx: AuthedContext, id: string): Promise<Conversation | null>;
+  deleteConversation(ctx: AuthedContext, id: string): Promise<Result<void>>;
+  listMessages(ctx: AuthedContext, conversationId: string): Promise<ChatMessageRecord[]>;
+  /** Appends a message, bumps last_message_at and sets the title from the first user message. */
+  appendMessage(ctx: AuthedContext, conversationId: string, message: NewChatMessage): Promise<Result<ChatMessageRecord>>;
+  updateConversationSummary(ctx: AuthedContext, conversationId: string, summary: string, summarizedCount: number): Promise<Result<void>>;
+
+  // Memory: what a character remembers about this user
+  listMemories(ctx: AuthedContext, characterId: string): Promise<MemoryItem[]>;
+  /** Inserts a memory. A memory with a key replaces the existing memory in that slot. */
+  saveMemory(ctx: AuthedContext, memory: NewMemoryItem): Promise<Result<MemoryItem>>;
+  deleteMemory(ctx: AuthedContext, id: string): Promise<Result<void>>;
+  clearMemories(ctx: AuthedContext, characterId: string): Promise<Result<number>>;
+
+  // Usage
+  recordUsage(ctx: AuthedContext, usage: UsageRecordInput): Promise<Result<void>>;
+  /** Number of chat replies recorded since the given time (memory/summary calls not counted). */
+  countChatUsageSince(ctx: AuthedContext, since: Date): Promise<number>;
+}
+
+export interface ProfilePatch {
+  displayName?: string;
+  /** null = use the app default. */
+  dailyMessageCap?: number | null;
 }
 
 export interface Backend {

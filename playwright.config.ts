@@ -26,6 +26,11 @@ export default defineConfig({
       SAMIAM_BACKEND: "local",
       SAMIAM_LOCAL_DB_PATH: dbPath,
       SAMIAM_INSECURE_COOKIES: "true",
+      // Always the free stand-in in tests: never call a paid API, even if a key is in the environment.
+      AI_PROVIDER: "standin",
+      OPENAI_API_KEY: "",
+      GEMINI_API_KEY: "",
+      SAMIAM_DAILY_MESSAGE_CAP: "50",
     },
   },
 });

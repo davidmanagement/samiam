@@ -174,7 +174,8 @@ export class BrowserSpeechPreviewer implements VoicePreviewer {
     utterance.lang = "en-US";
     utterance.voice = pickBrowserVoice(synth.getVoices(), preset.lean) ?? null;
     return new Promise<void>((resolve) => {
-      const timer = setTimeout(resolve, PREVIEW_TIMEOUT_MS);
+      // Longer replies get more time (about 90 ms per character) before we stop waiting.
+      const timer = setTimeout(resolve, Math.max(PREVIEW_TIMEOUT_MS, text.length * 90));
       const done = () => {
         clearTimeout(timer);
         resolve();
@@ -197,3 +198,5 @@ export function createBrowserPreviewer(globalObject: unknown = globalThis): Voic
   if (!g.speechSynthesis || !Utterance) return new BrowserSpeechPreviewer(undefined, () => { throw new Error("unavailable"); });
   return new BrowserSpeechPreviewer(g.speechSynthesis, (text) => new Utterance(text));
 }
+
+export * from "./speech-input";

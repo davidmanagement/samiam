@@ -10,7 +10,7 @@ describe("ai-engine", () => {
   it("dev echo provider is clearly marked and registered", async () => {
     const res = await new EchoChatProvider().generate({ messages: [{ role: "user", content: "hi" }] });
     expect(res.content).toBe("[dev echo] hi");
-    expect(createChatRegistry().list()).toEqual(["echo"]);
+    expect(createChatRegistry().list()).toEqual(["echo", "standin"]);
     expect(() => createChatRegistry().get("nope")).toThrow(/No chat model provider/);
   });
 });

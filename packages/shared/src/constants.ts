@@ -16,3 +16,9 @@ export const PASSWORD_MAX = 128;
 
 /** Free-tier guard rail: keeps storage and (later) AI costs bounded. */
 export const MAX_CHARACTERS_PER_USER = 20;
+
+export const MAX_CHAT_MESSAGE = 2000;
+export const DEFAULT_DAILY_MESSAGE_CAP = 50;
+export const MAX_DAILY_MESSAGE_CAP = 1000;
+export const MAX_MEMORIES_PER_CHARACTER = 50;
+export const MEMORY_CONTENT_MAX = 300;

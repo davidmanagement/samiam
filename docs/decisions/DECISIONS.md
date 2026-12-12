@@ -109,3 +109,40 @@ Format: what changed · why · expected benefit · downside · reversible?
 ### D-018 · Characters are private-only in Phase 2
 - **Why:** publishing needs moderation review (Phase 6). Every saved character is `visibility='private'` and `status='active'`.
 - **Reversible:** yes.
+
+### D-019 · A free stand-in model is the default; real models are chosen by env
+- **Why:** $0 budget and no keys. The stand-in is deterministic, follows the same honesty rules, and lets every feature be built and tested end to end.
+- **How:** `AI_PROVIDER` wins; otherwise OpenAI if `OPENAI_API_KEY` is set, then Gemini if `GEMINI_API_KEY` is set, otherwise the stand-in. The chat page shows a "Demo mode" banner while the stand-in is active.
+- **Reversible:** yes (env only).
+
+### D-020 · Default models: gpt-4.1-mini (OpenAI) and gemini-2.5-flash-lite (Gemini)
+- **Why:** cheap, fast models suited to conversation. OpenAI's model page marks gpt-4o-mini as deprecated, so it is not the default. Both are overridable with `OPENAI_MODEL` / `GEMINI_MODEL`.
+- **Downside:** quality is below flagship models; revisit after real-user testing.
+
+### D-021 · Streaming over a route handler with newline-delimited JSON
+- **Why:** server actions don't stream partial text well. `POST /api/conversations/:id/messages` streams events (accepted, delta, replace, done, memory, notice, blocked, limit, error). It needs a session cookie and rejects cross-origin requests.
+
+### D-022 · Crisis messages are never blocked; under-18 users get an adults-only notice
+- **Why:** blocking someone in crisis is harmful. They get a 988 / emergency banner and a careful reply, and nothing from that message is saved as a memory. Self-declared minors are told SamIAm is adults-only.
+
+### D-023 · Output safety replaces the whole reply
+- **Why:** partial redaction can leave harmful fragments. Claims to be human and unsafe content trigger a safe replacement message.
+
+### D-024 · Memory design
+- **What:** short third-person notes ("The user's name is Robin."), keyed slots for facts that change (name, location, job, favorites), at most 50 per character, never contact details, IDs or ages. Users can view, forget one, or forget all. Identity (the name) is always included in context.
+- **Why:** continuity is the core product promise, and privacy is a principle.
+
+### D-025 · Context budget with rolling summaries
+- **What:** default 3,000 tokens per reply. When the history no longer fits, older turns are folded into a rolling summary, keeping the newest turns within 60% of the budget so summaries happen in chunks rather than on every message.
+
+### D-026 · Daily message cap
+- **What:** the app-wide cap (`SAMIAM_DAILY_MESSAGE_CAP`, default 50) and an optional lower personal cap in Settings; the lower one applies. Replies are counted from usage records since midnight UTC. Blocked messages don't count.
+
+### D-027 · A usage record per AI reply, credits untouched
+- **What:** each reply writes a `usage_transactions` row (kind `chat`, tokens, model, estimated `cost_micros`, `credits_delta` 0) through the `record_chat_usage()` security-definer function. Memory and summary calls are recorded as kind `memory`. Credits stay untouched until Phase 5 pricing is approved.
+
+### D-028 · Voice uses browser APIs behind voice-engine interfaces
+- **What:** `SpeechInput` (speech-to-text) and `VoicePreviewer` (read-aloud) are implemented with the Web Speech API, so they're free. Buttons are disabled with an explanation where unsupported. ElevenLabs can replace them later without UI changes.
+
+### D-029 · Light-only color scheme and new stepper pills
+- **What:** completed wizard steps are now lavender pills with a check mark and dark text, without a color animation. The old pills animated from dark to light and could be caught mid-animation as a dark grey block (reproduced in a test). The page also declares `color-scheme: only light` so a browser's forced dark mode won't recolor the light design.

@@ -3,6 +3,8 @@ export interface AppUser {
   email: string;
   displayName: string;
   createdAt: string;
+  /** Personal daily message limit chosen in Settings (null = use the app default). */
+  dailyMessageCap: number | null;
 }
 
 export type CharacterVisibility = "private" | "unlisted" | "public";
@@ -52,4 +54,75 @@ export interface CharacterSummary {
   visibility: CharacterVisibility;
   createdAt: string;
   appearance: CharacterAppearance;
+}
+
+export type ChatSpeaker = "user" | "assistant";
+
+export interface Conversation {
+  id: string;
+  characterId: string;
+  title: string | null;
+  /** Rolling summary of older turns that no longer fit the context budget. */
+  summary: string | null;
+  /** How many of the oldest messages the summary already covers. */
+  summarizedCount: number;
+  createdAt: string;
+  lastMessageAt: string | null;
+}
+
+export interface ConversationListItem extends Conversation {
+  characterName: string;
+  characterAppearance: CharacterAppearance;
+}
+
+export interface ChatMessageRecord {
+  id: string;
+  conversationId: string;
+  role: ChatSpeaker;
+  content: string;
+  createdAt: string;
+}
+
+export interface NewChatMessage {
+  role: ChatSpeaker;
+  content: string;
+  inputTokens?: number;
+  outputTokens?: number;
+  costMicros?: number;
+}
+
+export type MemoryItemKind = "fact" | "preference" | "event" | "summary";
+
+export interface MemoryItem {
+  id: string;
+  characterId: string;
+  conversationId: string | null;
+  kind: MemoryItemKind;
+  /** Stable slot such as "name" or "location"; a new value replaces the old one. */
+  key: string | null;
+  content: string;
+  importance: number;
+  createdAt: string;
+}
+
+export interface NewMemoryItem {
+  characterId: string;
+  conversationId: string | null;
+  kind: MemoryItemKind;
+  key: string | null;
+  content: string;
+  importance: number;
+}
+
+export type UsageKind = "chat" | "memory";
+
+export interface UsageRecordInput {
+  kind: UsageKind;
+  conversationId: string;
+  messageId: string | null;
+  provider: string;
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+  costMicros: number;
 }

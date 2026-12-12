@@ -15,26 +15,29 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </div>
       )}
       <header className="border-b border-line bg-paper/80 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-4">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-4 sm:gap-4 sm:px-6">
           <Link href="/dashboard" aria-label="Dashboard">
             <Wordmark />
           </Link>
-          <nav className="flex items-center gap-1 whitespace-nowrap text-sm sm:gap-2">
-            <Link href="/dashboard" className="rounded-full px-3 py-2 hover:bg-white">
+          <nav className="flex items-center gap-0 whitespace-nowrap text-sm sm:gap-2">
+            <Link href="/dashboard" className="rounded-full px-2 py-2 hover:bg-white sm:px-3">
               Characters
             </Link>
-            <Link href="/settings" className="rounded-full px-3 py-2 hover:bg-white">
+            <Link href="/chat" className="rounded-full px-2 py-2 hover:bg-white sm:px-3">
+              Chats
+            </Link>
+            <Link href="/settings" className="rounded-full px-2 py-2 hover:bg-white sm:px-3">
               Settings
             </Link>
             <form action={signOutAction}>
-              <button type="submit" className="rounded-full px-3 py-2 text-muted hover:bg-white hover:text-ink">
+              <button type="submit" className="rounded-full px-2 py-2 text-muted hover:bg-white hover:text-ink sm:px-3">
                 Sign out
               </button>
             </form>
           </nav>
         </div>
       </header>
-      <main className="mx-auto max-w-6xl px-6 py-10">{children}</main>
+      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">{children}</main>
       <footer className="mx-auto max-w-6xl px-6 pb-10 text-xs text-muted">
         Signed in as {user.email}. SamIAm characters are AI, not real people.
       </footer>

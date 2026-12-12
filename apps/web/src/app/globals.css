@@ -17,6 +17,8 @@
 }
 
 html {
+  /* Light-only design: stop browsers' forced dark mode from turning light pills into dark blocks. */
+  color-scheme: only light;
   /* keep focused fields clear of the wizard's sticky action bar */
   scroll-padding-bottom: 6rem;
   background: var(--color-paper);

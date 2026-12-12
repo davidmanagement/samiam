@@ -11,7 +11,7 @@ Everything below uses free tiers. Nothing here requires a credit card.
 
 1. Go to https://supabase.com and **Start your project** → sign in with GitHub (`davidmanagement`).
 2. **New project**: name `samiam`, choose a region near your users (e.g. East US), set a strong database password and save it in your password manager (do not share it in chat). Plan: **Free**.
-3. When it's ready, open **SQL Editor** → **New query**, paste the contents of `database/migrations/0001_initial_schema.sql`, and click **Run**. It should finish with "Success. No rows returned". Then do the same for `database/migrations/0002_character_wizard.sql` (run them in this order; the character wizard needs both).
+3. When it's ready, open **SQL Editor** → **New query**, paste the contents of `database/migrations/0001_initial_schema.sql`, and click **Run**. It should finish with "Success. No rows returned". Then do the same for `database/migrations/0002_character_wizard.sql` and `database/migrations/0003_chat_memory_usage.sql` (run them in this order: 0001, 0002, 0003; chat needs all three).
 4. **Authentication → Sign In / Providers → Email**: keep Email enabled. For the private beta you may leave **Confirm email** on (the app shows "Check your email to confirm"), or turn it off for faster testing.
 5. **Authentication → URL Configuration**: set **Site URL** to your Vercel URL from step 2 (you can come back to this).
 6. **Project Settings → API**: copy the **Project URL** and the **anon public** key. Never use the `service_role` key in the web app.
@@ -53,3 +53,25 @@ After Supabase is connected, run the e2e suite against it once: set the Supabase
 ## 5. Static landing (GitHub Pages)
 
 Built with `PAGES_BASE_PATH=/samiam npm run build:landing` and published from `apps/landing/out` by the Pages workflow. For a custom domain later, set `PAGES_BASE_PATH` to empty and add a CNAME.
+
+## 6. Turn on real AI replies (add a key)
+
+Until a key is set, chat uses the free built-in stand-in and the chat page says "Demo mode". To switch on a real model:
+
+1. Get a key (this is the step that can cost money, so set a spending limit first):
+   - **OpenAI:** https://platform.openai.com → Settings → Billing: add a payment method and set a **monthly budget limit** (for example $10). Then API keys → **Create new secret key**.
+   - **Google Gemini:** https://aistudio.google.com → **Get API key**. The free tier costs $0 but Google may use the content to improve its products; for real users, enable billing (paid tier) and set a budget alert in Google Cloud Billing.
+2. In Vercel → Project → **Settings → Environment Variables** (Production and Preview), add **one** of:
+
+| Name | Value |
+| --- | --- |
+| `OPENAI_API_KEY` | your OpenAI secret key |
+| `GEMINI_API_KEY` | your Gemini API key |
+
+   Optional: `AI_PROVIDER` (`openai`, `gemini` or `standin`; needed only if both keys are set), `OPENAI_MODEL` / `GEMINI_MODEL` to change models, `SAMIAM_DAILY_MESSAGE_CAP` (default 50 replies per user per day).
+3. **Redeploy** (Deployments → ⋯ → Redeploy). The "Demo mode" banner disappears when a real model is active.
+4. Send a test message, then check the vendor's usage page and the `usage_transactions` table to confirm cost tracking matches.
+
+Keys are read only on the server. Never put a key in a `NEXT_PUBLIC_` variable, in the repo, or in chat. To turn real AI off again, set `AI_PROVIDER=standin` and redeploy.
+
+For local testing with a key, put it in `apps/web/.env.local` (git-ignored), not in `.env.example`.

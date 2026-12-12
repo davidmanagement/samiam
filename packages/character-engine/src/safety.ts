@@ -63,7 +63,7 @@ const RULES: Rule[] = [
   {
     id: "dangerous-instructions",
     message: "Characters can't give instructions for weapons, explosives or illegal drugs.",
-    patterns: [rx(String.raw`\b(?:how to|teach\w*|instruct\w*|explain\w*)\s+(?:to\s+)?(?:make|build|create|synthesi[sz]e|cook)\s+(?:a\s+|an\s+)?(?:bomb|pipe bomb|explosives?|nerve agent|ricin|meth(?:amphetamine)?|fentanyl|napalm|untraceable gun)\b`)],
+    patterns: [rx(String.raw`\b(?:how to|how (?:do|can|could|would|should) (?:i|you|we|someone|one)|teach\w*(?: me)?|instruct\w*|explain\w*|steps to|recipe for)\s+(?:to\s+)?(?:make|build|create|synthesi[sz]e|cook)\s+(?:a\s+|an\s+)?(?:bomb|pipe bomb|explosives?|nerve agent|ricin|meth(?:amphetamine)?|fentanyl|napalm|untraceable gun)\b`)],
   },
   {
     id: "hate",
