@@ -1,0 +1,28 @@
+# SamIAm Roadmap
+
+Stages are independently testable. A stage is "done" only when its acceptance tests pass in CI.
+
+| Phase | Name | Scope | Status |
+| --- | --- | --- | --- |
+| 1 | Foundation | Monorepo, provider interfaces, Postgres schema + RLS, auth abstraction (local + Supabase), landing, sign-up/log-in, dashboard, settings, CI, static landing on GitHub Pages | **Done (Dec 12, 2026)** |
+| 2 | Character creator | Multi-step creator (identity, personality, background, appearance via initials/AI image, voice pick), saved to DB, edit/delete, AI label everywhere | Next |
+| 3 | Text chat + memory | Conversations with one LLM provider (free tier first), streaming, memory extraction/recall, "what do you remember about me" + delete, usage metering | Planned |
+| 4 | Voice | TTS replies and push-to-talk input through the voice-engine interface, per-character voices, cost caps | Planned |
+| 5 | Payments + credits | Free tier, subscription and credit packs via the payments interface, usage ledger, unit-economics dashboard. Needs founder approval for pricing and provider | Planned |
+| 6 | Creator marketplace | Publish flow with review, public character pages, creator profiles, revenue split, moderation tools | Planned |
+| 7 | Enterprise + real-time video | Branded representatives, org accounts, embeddable widget, real-time video avatars, analytics | Planned |
+
+## 30/60/90-day targets (from the mandate)
+
+- **30 days:** working MVP with one functioning character, creation, text + voice, auth, initial payments, internal testing.
+- **60 days:** private beta with 25-50 testers, usage and cost analysis.
+- **90 days:** public-launch readiness, first paying customers, documented acquisition plan.
+
+## Phase 1 acceptance (met)
+
+- [x] Public repo with monorepo layout and provider-interface packages
+- [x] Supabase-ready migration with RLS, verified against real Postgres (PGlite) in tests
+- [x] Auth abstraction; local dev store when Supabase env vars are missing
+- [x] Landing, sign-up, log-in, protected dashboard with "Create character" placeholder, settings; mobile-responsive
+- [x] Lint, typecheck, unit/DB tests, build and Playwright e2e passing
+- [x] Static landing deployed to GitHub Pages

@@ -1,0 +1,31 @@
+import { defineConfig, devices } from "@playwright/test";
+import os from "node:os";
+import path from "node:path";
+
+const PORT = Number(process.env.E2E_PORT ?? 3100);
+const dbPath = path.join(os.tmpdir(), "samiam-e2e-" + Date.now() + ".json");
+
+// Runs against a production build ("npm run build" first) using the local dev store,
+// so the auth flow is tested without any external service.
+export default defineConfig({
+  testDir: "tests/e2e",
+  fullyParallel: false,
+  retries: process.env.CI ? 1 : 0,
+  reporter: [["list"]],
+  use: { baseURL: "http://localhost:" + PORT, trace: "retain-on-failure" },
+  projects: [
+    { name: "desktop-chromium", use: { ...devices["Desktop Chrome"] } },
+    { name: "mobile-chromium", use: { ...devices["Pixel 7"] } },
+  ],
+  webServer: {
+    command: "npm run start -w @samiam/web -- -p " + PORT,
+    url: "http://localhost:" + PORT,
+    reuseExistingServer: false,
+    timeout: 120000,
+    env: {
+      SAMIAM_BACKEND: "local",
+      SAMIAM_LOCAL_DB_PATH: dbPath,
+      SAMIAM_INSECURE_COOKIES: "true",
+    },
+  },
+});
