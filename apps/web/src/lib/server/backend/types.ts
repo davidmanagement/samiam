@@ -74,6 +74,11 @@ export interface DataAdapter {
   recordUsage(ctx: AuthedContext, usage: UsageRecordInput): Promise<Result<void>>;
   /** Number of chat replies recorded since the given time (memory/summary calls not counted). */
   countChatUsageSince(ctx: AuthedContext, since: Date): Promise<number>;
+  /**
+   * Estimated AI cost in USD across ALL users since the given time (global monthly budget).
+   * Returns only the aggregate; throws if it can't be computed.
+   */
+  monthlyAiSpendUsd(ctx: AuthedContext, since: Date): Promise<number>;
 }
 
 export interface ProfilePatch {

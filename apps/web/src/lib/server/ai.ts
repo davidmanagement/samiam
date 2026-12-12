@@ -2,6 +2,7 @@ import { createChatProviderFromEnv, type ChatModelProvider, type ChatUsage } fro
 import { defaultOutputSafety } from "@samiam/character-engine";
 import { HeuristicMemoryExtractor, HeuristicSummarizer, ModelMemoryExtractor, ModelSummarizer, type CompleteFn } from "@samiam/memory-engine";
 import { DEFAULT_DAILY_MESSAGE_CAP, MAX_DAILY_MESSAGE_CAP, type AppUser } from "@samiam/shared";
+import { monthlyAiBudgetUsd } from "./budget";
 import type { ChatDeps, TurnHelpers } from "./chat";
 
 type Env = Record<string, string | undefined>;
@@ -57,5 +58,6 @@ export function getChatDeps(): Omit<ChatDeps, "backend"> {
     outputSafety: defaultOutputSafety,
     budgetTokens: contextBudgetTokens(),
     globalCap: globalDailyCap(),
+    monthlyBudgetUsd: monthlyAiBudgetUsd(),
   };
 }

@@ -9,6 +9,7 @@ import {
 } from "@samiam/character-engine";
 import { assembleContext, rankMemories, type ContextTurn, type MemoryCandidate, type MemoryExtractor, type Summarizer } from "@samiam/memory-engine";
 import { MAX_CHAT_MESSAGE, MAX_MEMORIES_PER_CHARACTER, type ChatMessageRecord, type MemoryItem } from "@samiam/shared";
+import { checkMonthlyBudget, startOfUtcMonth } from "./budget";
 import type { AuthedContext, Backend } from "./backend/types";
 
 export interface TurnHelpers {
@@ -25,6 +26,8 @@ export interface ChatDeps {
   outputSafety: OutputSafetyHook;
   budgetTokens: number;
   globalCap: number;
+  /** Global monthly AI budget in USD; applies only to real (non-stand-in) providers. */
+  monthlyBudgetUsd: number;
   now?: () => Date;
 }
 
@@ -37,6 +40,7 @@ export type ChatEvent =
   | { type: "memory"; items: string[] }
   | { type: "blocked"; message: string }
   | { type: "limit"; message: string; used: number; cap: number }
+  | { type: "budget"; message: string }
   | { type: "error"; message: string };
 
 const normalize = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
@@ -125,6 +129,16 @@ export async function* runChatTurn(ctx: AuthedContext, conversationId: string, r
       message: "You've reached today's limit of " + cap + " messages. It resets at midnight UTC. You can change your personal limit in Settings.",
     };
     return;
+  }
+
+  // Global monthly AI budget: checked before any real provider call (reply, summary or memory extraction).
+  // Never falls back to the stand-in, which would pretend to be the AI.
+  if (!deps.provider.isStandIn) {
+    const budget = await checkMonthlyBudget(() => data.monthlyAiSpendUsd(ctx, startOfUtcMonth(now)), deps.monthlyBudgetUsd, now);
+    if (!budget.allowed) {
+      yield { type: "budget", message: budget.message };
+      return;
+    }
   }
 
   const userMessage = await data.appendMessage(ctx, conversation.id, { role: "user", content: text });

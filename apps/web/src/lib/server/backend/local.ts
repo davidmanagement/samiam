@@ -18,6 +18,7 @@ import {
   type MemoryItem,
   type UsageRecordInput,
 } from "@samiam/shared";
+import { usageRowCostMicros } from "../budget";
 import { titleFrom, validateMessageCap } from "./common";
 import type { Backend, SessionTokens } from "./types";
 
@@ -478,6 +479,16 @@ export function createLocalBackend(file: string): Backend {
       async countChatUsageSince(ctx, since) {
         const iso = since.toISOString();
         return store.run((db) => db.usage.filter((u) => u.ownerId === ctx.user.id && u.kind === "chat" && u.createdAt >= iso).length, false);
+      },
+
+      async monthlyAiSpendUsd(_ctx, since) {
+        const iso = since.toISOString();
+        return store.run((db) => {
+          const micros = db.usage
+            .filter((u) => u.createdAt >= iso && (u.kind === "chat" || u.kind === "memory"))
+            .reduce((sum, u) => sum + usageRowCostMicros(u), 0);
+          return Math.round(micros) / 1_000_000;
+        }, false);
       },
     },
   };

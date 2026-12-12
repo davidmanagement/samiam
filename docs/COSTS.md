@@ -2,12 +2,14 @@
 
 **Current monthly cost: $0.00** (as of Dec 12, 2026). No paid services, no API keys in use. Chat runs on the free built-in stand-in until a key is added.
 
+**Approved AI budget:** on Dec 12, 2026 the founder approved Gemini's paid tier capped at **$10 per month**. The cap is enforced by the app (see "Monthly AI budget cap" below).
+
 | Service | Tier | Used for | Free-tier limits worth knowing | Status |
 | --- | --- | --- | --- | --- |
 | GitHub (public repo) | Free | Code, issues | n/a | In use |
 | GitHub Actions | Free for public repos | CI (lint, types, tests, build, e2e) | Free minutes for public repos | In use |
 | GitHub Pages | Free | Static landing page | 1 GB site, soft 100 GB/month bandwidth | In use |
-| Supabase | Free | Postgres, Auth | 500 MB DB, 50k monthly active users, project pauses after 1 week without activity, 2 free projects | Not created yet |
+| Supabase | Free | Postgres, Auth | 500 MB DB, 50k monthly active users, project pauses after 1 week without activity, 2 free projects | Project created |
 | Vercel | Hobby (free) | Hosting the web app | Non-commercial use only (see KNOWN_ISSUES K-9) | Not created yet |
 | Browser speech (Web Speech API) | Free, built into browsers | Voice input and read-aloud | Not available in every browser; Chrome's speech recognition is processed by Google | In use |
 | PGlite, Playwright, Vitest | Open source | Tests | n/a | In use |
@@ -29,6 +31,15 @@ Assumptions per user message (estimates, not measured): the reply uses about 1,5
 - If a model "thinks" before answering, those tokens are billed as output, so costs rise.
 - Every AI reply writes a `usage_transactions` row with tokens and estimated `cost_micros` (millionths of a dollar); memory/summary calls are recorded separately as kind `memory`. Check real costs against the vendor dashboard after the first week.
 - Guard rails: an app-wide daily cap (`SAMIAM_DAILY_MESSAGE_CAP`, default 50 replies per user per day), a lower personal cap in Settings, replies capped at 400 output tokens, and a context budget (`SAMIAM_CONTEXT_BUDGET_TOKENS`, default 3,000). Also set a monthly spending limit in the vendor's billing settings.
+
+## Monthly AI budget cap (D-031)
+
+- `SAMIAM_MONTHLY_AI_BUDGET_USD` (default **10**) is a global cap on estimated AI spend for the calendar month (UTC), across all users.
+- Before calling a real AI provider, the app totals this month's recorded cost from `usage_transactions` (stored `cost_micros`, or token counts x the prices in the table above when no cost was stored).
+- At or over the cap, no provider is called. Users see: "SamIAm has reached its AI budget for this month, so characters are resting until <first day of next month>." The app never swaps in stand-in replies that pretend to be the AI. If the total can't be read, real AI pauses.
+- Supabase: `public.monthly_ai_spend_usd()` (migration `0005_monthly_budget.sql`) returns only the app-wide total, because row-level security hides other users' usage rows.
+- Google Cloud billing budgets only alert; they don't stop charges. This app cap is the hard stop. It is checked per turn, so a few simultaneous turns can overshoot by a small amount.
+- $10 at about $0.0003 per Gemini message covers roughly 30,000 messages a month.
 
 ## Costs that will start in later phases (not committed)
 

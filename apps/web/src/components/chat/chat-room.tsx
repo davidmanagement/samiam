@@ -18,6 +18,7 @@ type ServerEvent =
   | { type: "memory"; items: string[] }
   | { type: "blocked"; message: string }
   | { type: "limit"; message: string; used: number; cap: number }
+  | { type: "budget"; message: string }
   | { type: "error"; message: string };
 
 async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<ServerEvent> {
@@ -53,7 +54,7 @@ export function ChatRoom({ conversationId, character, initialMessages, used, cap
   const [messages, setMessages] = useState<UiMessage[]>(initialMessages);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
-  const [notice, setNotice] = useState<{ kind: "blocked" | "limit" | "error"; text: string } | null>(null);
+  const [notice, setNotice] = useState<{ kind: "blocked" | "limit" | "budget" | "error"; text: string } | null>(null);
   const [safety, setSafety] = useState<{ kind: "crisis" | "minor"; text: string } | null>(null);
   const [remembered, setRemembered] = useState<string[]>([]);
   const [usage, setUsage] = useState({ used, cap });
@@ -130,6 +131,9 @@ export function ChatRoom({ conversationId, character, initialMessages, used, cap
           case "limit":
             setUsage({ used: ev.used, cap: ev.cap });
             setNotice({ kind: "limit", text: ev.message });
+            break;
+          case "budget":
+            setNotice({ kind: "budget", text: ev.message });
             break;
           case "error":
             setNotice({ kind: "error", text: ev.message });
@@ -268,7 +272,7 @@ export function ChatRoom({ conversationId, character, initialMessages, used, cap
             data-kind={notice.kind}
             className={
               "mb-2 rounded-2xl px-4 py-2.5 text-sm " +
-              (notice.kind === "limit" ? "bg-accent-soft text-ink" : "bg-[#fdecea] text-[#8a1c12]")
+              (notice.kind === "limit" || notice.kind === "budget" ? "bg-accent-soft text-ink" : "bg-[#fdecea] text-[#8a1c12]")
             }
           >
             {notice.text}

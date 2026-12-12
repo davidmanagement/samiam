@@ -407,6 +407,15 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
         if (error) throw new Error("Could not check usage: " + error.message);
         return count ?? 0;
       },
+
+      async monthlyAiSpendUsd(ctx) {
+        // SECURITY DEFINER function: returns only the app-wide total for the current UTC month.
+        const { data, error } = await client(ctx.tokens.accessToken).rpc("monthly_ai_spend_usd");
+        if (error) throw new Error("Could not check the monthly AI budget: " + error.message);
+        const n = typeof data === "string" ? Number(data) : data;
+        if (typeof n !== "number" || !Number.isFinite(n)) throw new Error("Could not check the monthly AI budget.");
+        return n;
+      },
     },
   };
 }

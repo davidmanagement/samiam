@@ -24,7 +24,7 @@ const input: CharacterInput = {
 
 function deps(overrides: Partial<ChatDeps> = {}): ChatDeps {
   const provider = overrides.provider ?? new StandInChatProvider(0);
-  return { backend, provider, helpers: makeTurnHelpers(provider), outputSafety: defaultOutputSafety, budgetTokens: 3000, globalCap: 50, ...overrides };
+  return { backend, provider, helpers: makeTurnHelpers(provider), outputSafety: defaultOutputSafety, budgetTokens: 3000, globalCap: 50, monthlyBudgetUsd: 10, ...overrides };
 }
 
 async function turn(conversationId: string, text: string, d = deps()): Promise<ChatEvent[]> {

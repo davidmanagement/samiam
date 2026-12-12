@@ -146,3 +146,16 @@ Format: what changed · why · expected benefit · downside · reversible?
 
 ### D-029 · Light-only color scheme and new stepper pills
 - **What:** completed wizard steps are now lavender pills with a check mark and dark text, without a color animation. The old pills animated from dark to light and could be caught mid-animation as a dark grey block (reproduced in a test). The page also declares `color-scheme: only light` so a browser's forced dark mode won't recolor the light design.
+
+
+### D-030 · Supabase project created with auto-grant off; added explicit grants, RLS still enforces row access
+- **What:** `database/migrations/0004_api_grants.sql` grants `authenticated` select/insert/update/delete on public tables (and sequence usage), including default privileges for future tables.
+- **Why:** the new Supabase project was created with automatic API grants off, so the API roles had no table grants and requests failed with permission errors.
+- **Safety:** grants only let the role touch the tables; row-level security (enabled on every table) still decides which rows each user can see or change.
+
+### D-031 · Global monthly AI spend cap of $10, enforced in the app
+- **What:** before any real AI provider call (reply, summary or memory extraction), the server totals this calendar month's (UTC) estimated AI cost across all users. If it is at or over `SAMIAM_MONTHLY_AI_BUDGET_USD` (default 10), no provider is called and the user sees: "SamIAm has reached its AI budget for this month, so characters are resting until <first day of next month>." It never falls back to the stand-in, which would pass off canned replies as the AI. If the total can't be read, real AI pauses (fail closed).
+- **Why:** the founder approved Gemini's paid tier with a $10/month cap. Google's billing budgets only send alerts; they don't stop charges, so the hard stop lives in SamIAm.
+- **How:** cost comes from the `cost_micros` recorded on each `usage_transactions` row; rows without a stored cost are estimated from their token counts and the per-model prices in COSTS.md. The local backend sums its usage file; Supabase uses `public.monthly_ai_spend_usd()` (migration 0005), a SECURITY DEFINER function that returns only the aggregate number, because RLS stops a user reading other users' usage. The free stand-in is not capped (it costs $0).
+- **Limits:** the check is not atomic and a turn's cost is recorded after it finishes, so concurrent turns can overshoot by a small amount. Costs are estimates; compare with the vendor dashboard.
+- **Approved by:** founder (Dec 12, 2026: Gemini paid tier, $10/month cap).
