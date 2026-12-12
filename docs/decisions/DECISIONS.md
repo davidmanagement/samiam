@@ -173,3 +173,10 @@ Format: what changed · why · expected benefit · downside · reversible?
 - **Downside:** visitors hear nothing until they tap "Tap for sound" (a browser rule, not a choice). Signed-in users are redirected from `/` to the dashboard, so they don't see the video. The 3.8 MB file is downloaded by each landing visitor.
 - **Reversible:** yes; remove `heroMedia` from `apps/web/src/app/page.tsx`.
 - **Requested by:** founder (Dec 12, 2026).
+
+### D-034 · Welcome video v2 with The Humility Code line and fades; homepage visible when signed in
+- **What:** the landing welcome video is replaced by the owner-approved v2 (about 50 s), which adds a line about The Humility Code being written into all of SamIAm's programs as a living constitution, and uses fades. The files have new names, `welcome-v2.mp4` and `welcome-v2-poster.jpg`, so browsers and the CDN don't serve the old cached v1; the old `welcome.mp4` and `welcome-poster.jpg` were removed. The transcript matches the v2 script, and the spoken address "davidmanagement dot github dot io slash humility code" is shown as a real link to https://davidmanagement.github.io/humility-code/. The homepage `/` now renders for everyone: signed-in visitors are no longer redirected to the dashboard, and instead see "Go to your dashboard" in place of the "Create your account" and "Log in" calls to action (header, hero and closing section). Login, sign-up and visiting `/login` or `/signup` while signed in still land on `/dashboard`.
+- **Why:** the owner approved v2 (Dec 12, 2026), and signed-in users, including the founder, couldn't see the welcome video on the homepage.
+- **Downside:** signed-in users who type the site address now see the homepage instead of going straight to the dashboard; the dashboard is one click away.
+- **Reversible:** yes.
+- **Approved by:** owner (Dec 12, 2026, v2 approval).

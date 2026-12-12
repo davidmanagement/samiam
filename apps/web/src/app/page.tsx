@@ -1,11 +1,10 @@
 import { Landing } from "@samiam/ui";
-import { redirect } from "next/navigation";
 import { WelcomeVideo } from "@/components/welcome-video";
 import { getCurrentContext } from "@/lib/server/session";
 
+// The homepage renders for everyone, signed in or not (D-034). Login and sign-up still land on /dashboard.
 export default async function Home() {
   const ctx = await getCurrentContext();
-  if (ctx) redirect("/dashboard");
   return (
     <Landing
       primaryCta={{ href: "/signup", label: "Create your account" }}
@@ -13,6 +12,7 @@ export default async function Home() {
       headerLink={{ href: "/login", label: "Log in" }}
       statusNote="Early access · 18+ · Free while in beta"
       heroMedia={<WelcomeVideo />}
+      signedInCta={ctx ? { href: "/dashboard", label: "Go to your dashboard" } : undefined}
     />
   );
 }

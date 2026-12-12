@@ -3,11 +3,31 @@
 import { useEffect, useRef, useState } from "react";
 
 const TRANSCRIPT = [
-  "Hi, I'm David Findley, the founder of SamIAm. Quick note up front: this video uses an AI version of my face and voice, made with my permission.",
-  "SamIAm is where you create your own AI characters, and talk with them by text or by voice. Give a character a personality and a story, and it remembers your conversations. You can see what it remembers, and delete it any time.",
-  "I built SamIAm around one idea: be honest about what AI is. Every character is clearly labeled as an AI, and says so if you ask. We protect your privacy, we require consent before anyone's likeness or voice is used, and for now it's for adults only.",
-  "So, come make your first character. I can't wait to see what you create."
+  "Hi, I'm David Findley, founder of SamIAm. This video uses an AI version of my face and voice, made with my permission.",
+  "SamIAm is where you create your own AI characters and talk with them by text or voice. They remember your conversations, and you can review or delete that any time.",
+  "I built SamIAm to be honest about what AI is. Every character is labeled as an AI and says so if you ask. We protect privacy and require consent, and for now it's adults only.",
+  "The Humility Code is being written into all of SamIAm's programs as a living constitution for how our AI behaves: honest about its limits, restrained in its power, never deceptive, protecting people, and making love known. You can read it at davidmanagement dot github dot io slash humility code.",
+  "So, come make your first character."
 ];
+
+const CODE_SPOKEN = "davidmanagement dot github dot io slash humility code";
+const CODE_URL = "https://davidmanagement.github.io/humility-code/";
+const CODE_LABEL = "davidmanagement.github.io/humility-code";
+
+/** Renders a transcript paragraph, turning the spoken Humility Code address into a real link. */
+function TranscriptParagraph({ text }: { text: string }) {
+  const i = text.indexOf(CODE_SPOKEN);
+  if (i < 0) return <p>{text}</p>;
+  return (
+    <p>
+      {text.slice(0, i)}
+      <a href={CODE_URL} className="font-medium text-accent underline" target="_blank" rel="noopener noreferrer">
+        {CODE_LABEL}
+      </a>
+      {text.slice(i + CODE_SPOKEN.length)}
+    </p>
+  );
+}
 
 /**
  * Founder welcome video on the landing page.
@@ -68,8 +88,8 @@ export function WelcomeVideo() {
         <video
           ref={videoRef}
           className="block aspect-square w-full bg-ink object-cover"
-          src="/welcome.mp4"
-          poster="/welcome-poster.jpg"
+          src="/welcome-v2.mp4"
+          poster="/welcome-v2-poster.jpg"
           autoPlay
           muted
           playsInline
@@ -110,7 +130,7 @@ export function WelcomeVideo() {
         {transcriptOpen && (
           <div className="mt-3 space-y-2 rounded-2xl border border-line bg-white/70 p-4 leading-relaxed">
             {TRANSCRIPT.map((para) => (
-              <p key={para.slice(0, 24)}>{para}</p>
+              <TranscriptParagraph key={para.slice(0, 24)} text={para} />
             ))}
           </div>
         )}

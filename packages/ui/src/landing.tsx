@@ -14,6 +14,8 @@ export interface LandingProps {
   statusNote?: string;
   /** Optional media (e.g. the founder welcome video) shown in the hero; the example character moves below. */
   heroMedia?: ReactNode;
+  /** When set, the visitor is signed in: sign-up / log-in calls to action become this dashboard link. */
+  signedInCta?: Cta;
 }
 
 const steps = [
@@ -95,7 +97,8 @@ function CharacterPreview() {
   );
 }
 
-export function Landing({ primaryCta, secondaryCta, headerLink, statusNote, heroMedia }: LandingProps) {
+export function Landing({ primaryCta, secondaryCta, headerLink, statusNote, heroMedia, signedInCta }: LandingProps) {
+  const primary = signedInCta ?? primaryCta;
   return (
     <div className="min-h-screen bg-paper font-sans text-ink antialiased">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
@@ -103,13 +106,13 @@ export function Landing({ primaryCta, secondaryCta, headerLink, statusNote, hero
           <Wordmark />
         </a>
         <nav className="flex items-center gap-3 text-sm">
-          {headerLink && (
+          {signedInCta ? null : headerLink && (
             <a href={headerLink.href} className="inline-flex rounded-full px-3 py-2 text-muted hover:text-ink sm:px-4">
               {headerLink.label}
             </a>
           )}
-          <a href={primaryCta.href} className="rounded-full bg-ink px-4 py-2 text-paper hover:bg-accent">
-            {primaryCta.label}
+          <a href={primary.href} className="rounded-full bg-ink px-4 py-2 text-paper hover:bg-accent">
+            {primary.label}
           </a>
         </nav>
       </header>
@@ -128,7 +131,7 @@ export function Landing({ primaryCta, secondaryCta, headerLink, statusNote, hero
               Every character is clearly labeled as AI, and no one&apos;s face or voice is used without consent.
             </p>
             <div className="mt-9 flex flex-wrap gap-3">
-              <Button cta={primaryCta} variant="primary" />
+              <Button cta={primary} variant="primary" />
               <Button cta={secondaryCta} variant="ghost" />
             </div>
             {statusNote && <p className="mt-5 text-sm text-muted">{statusNote}</p>}
@@ -191,8 +194,8 @@ export function Landing({ primaryCta, secondaryCta, headerLink, statusNote, hero
           <div className="rounded-[2rem] bg-gradient-to-br from-accent to-[#2a1d8f] px-8 py-16 text-center text-white sm:px-16">
             <h2 className="font-display text-3xl sm:text-5xl">Who will you create first?</h2>
             <div className="mt-8 flex justify-center">
-              <a href={primaryCta.href} className="rounded-full bg-white px-6 py-3 text-sm font-medium text-ink hover:bg-paper">
-                {primaryCta.label}
+              <a href={primary.href} className="rounded-full bg-white px-6 py-3 text-sm font-medium text-ink hover:bg-paper">
+                {primary.label}
               </a>
             </div>
           </div>
