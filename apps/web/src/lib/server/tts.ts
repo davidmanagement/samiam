@@ -60,12 +60,52 @@ export function resetMemoryTtsUsage(): void {
   memoryUsage.clear();
 }
 
+/** The fixed line the character-page and wizard voice previews speak with the server voice. */
+export const TTS_PREVIEW_LINE = "Hi! I'm an AI character on SamIAm, and it's nice to meet you.";
+
+/** A saved AI reply in one of the user's own conversations, plus the user message just before it. */
+export interface StoredReply {
+  text: string;
+  previousUserText: string | null;
+}
+
+export type LoadReply = (ctx: AuthedContext, conversationId: string, messageId: string) => Promise<StoredReply | null>;
+
+const words = (s: string) => s.toLowerCase().replace(/[^a-z0-9']+/g, " ").trim().split(" ").filter(Boolean);
+
+/**
+ * True when the reply repeats a run of ECHO_WORDS or more consecutive words from the user's message.
+ * The server voice is the founder's own cloned voice, and users must never be able to make it say their
+ * words (for example "repeat after me: ..."), so such replies are read by the browser's voice instead.
+ */
+export const ECHO_WORDS = 5;
+export function echoesUserText(reply: string, userText: string | null): boolean {
+  if (!userText) return false;
+  const u = words(userText);
+  if (u.length < ECHO_WORDS) {
+    // Short messages: block an exact repeat of the whole message.
+    const joined = u.join(" ");
+    return joined.length > 0 && u.length >= 2 && (" " + words(reply).join(" ") + " ").includes(" " + joined + " ");
+  }
+  const r = " " + words(reply).join(" ") + " ";
+  for (let i = 0; i + ECHO_WORDS <= u.length; i++) {
+    if (r.includes(" " + u.slice(i, i + ECHO_WORDS).join(" ") + " ")) return true;
+  }
+  return false;
+}
+
 export interface TtsDeps {
   getContext: () => Promise<AuthedContext | null>;
   reserve: ReserveTts;
+  /** Loads a saved assistant reply. Only stored AI replies (or the fixed preview line) are ever spoken. */
+  loadReply: LoadReply;
+  /** The user's plan allowance in characters per day; the lower of this and the env cap applies. */
+  planVoiceCap?: (ctx: AuthedContext) => Promise<number>;
   fetchImpl?: typeof fetch;
   env?: Env;
 }
+
+const ID_RE = /^[0-9A-Za-z-]{1,64}$/;
 
 function sameOrigin(request: Request): boolean {
   const origin = request.headers.get("origin");
@@ -92,22 +132,48 @@ export async function handleTts(request: Request, deps: TtsDeps): Promise<Respon
   const config = ttsConfig(deps.env ?? process.env);
   if (!config) return json(503, "unconfigured");
 
-  let body: { text?: unknown };
+  // Never speak text sent by the browser: only the fixed preview line or a saved AI reply (D-039).
+  let body: { preview?: unknown; conversationId?: unknown; messageId?: unknown };
   try {
-    body = (await request.json()) as { text?: unknown };
+    body = (await request.json()) as typeof body;
   } catch {
     return json(400, "invalid");
   }
-  const text = normalizeTtsText(body?.text);
+  let raw: string | null = null;
+  if (body?.preview === true) {
+    raw = TTS_PREVIEW_LINE;
+  } else if (typeof body?.conversationId === "string" && typeof body?.messageId === "string" && ID_RE.test(body.conversationId) && ID_RE.test(body.messageId)) {
+    let reply: StoredReply | null = null;
+    try {
+      reply = await deps.loadReply(ctx, body.conversationId, body.messageId);
+    } catch {
+      reply = null;
+    }
+    if (!reply) return json(404, "not_found");
+    if (echoesUserText(reply.text, reply.previousUserText)) return json(422, "echo");
+    raw = reply.text;
+  } else {
+    return json(400, "invalid");
+  }
+  const text = normalizeTtsText(raw);
   if (!text) return json(400, "invalid");
+
+  let cap = config.dailyCharsPerUser;
+  if (deps.planVoiceCap) {
+    try {
+      cap = Math.min(cap, await deps.planVoiceCap(ctx));
+    } catch {
+      // Plan unknown: keep the env cap.
+    }
+  }
 
   let reserved: ReserveResult;
   try {
-    reserved = await deps.reserve(ctx, text.length, config.dailyCharsPerUser);
+    reserved = await deps.reserve(ctx, text.length, cap);
   } catch {
     reserved = "unavailable";
   }
-  if (reserved === "unavailable") reserved = reserveTtsInMemory(ctx.user.id, text.length, config.dailyCharsPerUser);
+  if (reserved === "unavailable") reserved = reserveTtsInMemory(ctx.user.id, text.length, cap);
   if (reserved === "cap") return json(429, "daily_cap");
 
   const doFetch = deps.fetchImpl ?? fetch;

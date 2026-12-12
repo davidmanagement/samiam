@@ -1,21 +1,8 @@
 import { err, ok, type Result } from "@samiam/shared";
+import type { PlanId } from "./plans";
 
-export type PlanId = "free" | "plus" | "pro";
-
-export interface Plan {
-  id: PlanId;
-  name: string;
-  /** null = price not decided yet (founder decision). */
-  monthlyPriceCents: number | null;
-  monthlyCredits: number;
-}
-
-/** Placeholder catalog. Prices are intentionally unset until the founder approves pricing. */
-export const PLANS: Record<PlanId, Plan> = {
-  free: { id: "free", name: "Free", monthlyPriceCents: 0, monthlyCredits: 100 },
-  plus: { id: "plus", name: "Plus", monthlyPriceCents: null, monthlyCredits: 2000 },
-  pro: { id: "pro", name: "Pro", monthlyPriceCents: null, monthlyCredits: 10000 },
-};
+export * from "./plans";
+export * from "./stripe";
 
 export interface CheckoutInput {
   userId: string;

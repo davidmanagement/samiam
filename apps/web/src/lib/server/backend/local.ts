@@ -18,6 +18,7 @@ import {
   type MemoryItem,
   type UsageRecordInput,
 } from "@samiam/shared";
+import { effectivePlanId, type SubscriptionRecord } from "@samiam/payments";
 import { usageRowCostMicros } from "../budget";
 import { titleFrom, validateMessageCap } from "./common";
 import type { Backend, SessionTokens } from "./types";
@@ -71,8 +72,13 @@ interface StoredUsage extends Omit<UsageRecordInput, "conversationId" | "kind"> 
   createdAt: string;
 }
 
+interface StoredSubscription extends SubscriptionRecord {
+  updatedAt: string;
+}
+
 interface DbShape {
   version: 1;
+  subscriptions?: StoredSubscription[];
   users: StoredUser[];
   sessions: StoredSession[];
   characters: StoredCharacter[];
@@ -510,6 +516,29 @@ export function createLocalBackend(file: string): Backend {
         }, true);
       },
 
+      async getPlan(ctx) {
+        return store.run((db) => effectivePlanId((db.subscriptions ?? []).filter((x) => x.userId === ctx.user.id)), false);
+      },
+
+      async getSubscription(ctx) {
+        return store.run((db) => {
+          const latest = (db.subscriptions ?? [])
+            .filter((x) => x.userId === ctx.user.id)
+            .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
+          return latest ? { plan: latest.plan, status: latest.status, customerRef: latest.customerRef, currentPeriodEnd: latest.currentPeriodEnd } : null;
+        }, false);
+      },
+
+      async userMonthlyAiSpendUsd(ctx, since) {
+        const iso = since.toISOString();
+        return store.run((db) => {
+          const micros = db.usage
+            .filter((u) => u.ownerId === ctx.user.id && u.createdAt >= iso && (u.kind === "chat" || u.kind === "memory"))
+            .reduce((sum, u) => sum + usageRowCostMicros(u), 0);
+          return Math.round(micros) / 1_000_000;
+        }, false);
+      },
+
       async monthlyAiSpendUsd(_ctx, since) {
         const iso = since.toISOString();
         return store.run((db) => {
@@ -518,6 +547,17 @@ export function createLocalBackend(file: string): Backend {
             .reduce((sum, u) => sum + usageRowCostMicros(u), 0);
           return Math.round(micros) / 1_000_000;
         }, false);
+      },
+    },
+    billing: {
+      async saveSubscription(record) {
+        await store.run((db) => {
+          const subs = (db.subscriptions ??= []);
+          const i = subs.findIndex((x) => x.providerRef === record.providerRef);
+          const row = { ...record, updatedAt: new Date().toISOString() };
+          if (i >= 0) subs[i] = row;
+          else subs.push(row);
+        }, true);
       },
     },
   };

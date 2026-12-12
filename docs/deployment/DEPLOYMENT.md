@@ -68,13 +68,13 @@ Until a key is set, chat uses the free built-in stand-in and the chat page says 
 | `OPENAI_API_KEY` | your OpenAI secret key |
 | `GEMINI_API_KEY` | your Gemini API key |
 
-   Optional: `AI_PROVIDER` (`openai`, `gemini` or `standin`; needed only if both keys are set), `OPENAI_MODEL` / `GEMINI_MODEL` to change models, `SAMIAM_DAILY_MESSAGE_CAP` (default 50 replies per user per day), `SAMIAM_MONTHLY_AI_BUDGET_USD` (global monthly AI budget, default 10; approved cap $10).
+   Optional: `SAMIAM_AI_PROVIDER` (or `AI_PROVIDER`: `openai`, `gemini` or `standin`; needed only if both keys are set), `OPENAI_MODEL` (default `gpt-6-luna`) / `GEMINI_MODEL` to change models, `OPENAI_REASONING_EFFORT` (default `none`), `SAMIAM_DAILY_MESSAGE_CAP` (optional ceiling for everyone; plans set the daily allowance, D-037), `SAMIAM_MONTHLY_AI_BUDGET_USD` (global monthly AI budget, default 10; approved cap $10).
 
    Monthly budget cap: once this month's estimated AI cost across all users reaches `SAMIAM_MONTHLY_AI_BUDGET_USD`, characters stop replying until the 1st of next month (UTC) and show "SamIAm has reached its AI budget for this month". Make sure migrations 0004 and 0005 have been run in Supabase first. Google's budget alerts don't stop charges; this cap does.
 3. **Redeploy** (Deployments → ⋯ → Redeploy). The "Demo mode" banner disappears when a real model is active.
 4. Send a test message, then check the vendor's usage page and the `usage_transactions` table to confirm cost tracking matches.
 
-Keys are read only on the server. Never put a key in a `NEXT_PUBLIC_` variable, in the repo, or in chat. To turn real AI off again, set `AI_PROVIDER=standin` and redeploy.
+Keys are read only on the server. Never put a key in a `NEXT_PUBLIC_` variable, in the repo, or in chat. To turn real AI off again, set `SAMIAM_AI_PROVIDER=standin` and redeploy.
 
 For local testing with a key, put it in `apps/web/.env.local` (git-ignored), not in `.env.example`.
 
@@ -96,3 +96,25 @@ Without an ElevenLabs key, read-aloud and the character-page voice preview use t
 
 The key is only read on the server and is never sent to the browser. Never put it in a `NEXT_PUBLIC_` variable, the repo, or chat.
 
+## 8. Plans and payments (Stripe)
+
+Plans are defined in `packages/payments/src/plans.ts` (D-037). Payments stay off (paid buttons say "Coming soon") until every variable below is set (D-038).
+
+1. Run `database/migrations/0007_plans_billing.sql` in the Supabase SQL editor (safe to run twice). It adds the plan functions and lets only the server's service role write subscriptions.
+2. In Supabase → Project Settings → API, copy the **service_role** key. In Vercel add `SUPABASE_SERVICE_ROLE_KEY` (server only; never `NEXT_PUBLIC_`). It is used only by the Stripe webhook.
+3. In Stripe (test mode first): create a product "SamIAm Plus" with a recurring monthly price of $9.99 and "SamIAm Pro" at $24.99. Copy the two price IDs (`price_...`).
+4. Stripe → Settings → Billing → **Customer portal**: turn it on; allow cancel, update payment method, and switching between the two prices.
+5. Stripe → Developers → Webhooks → **Add endpoint** `https://<site>/api/stripe/webhook` with events `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`. Copy the signing secret (`whsec_...`).
+6. In Vercel add:
+
+| Name | Value |
+| --- | --- |
+| `STRIPE_SECRET_KEY` | `sk_test_...` (later `sk_live_...`) or a restricted key |
+| `STRIPE_WEBHOOK_SECRET` | `whsec_...` |
+| `STRIPE_PRICE_PLUS` | Plus price ID |
+| `STRIPE_PRICE_PRO` | Pro price ID |
+| `NEXT_PUBLIC_SITE_URL` | optional; the public URL used for Stripe redirects and metadata (default https://samiam-gamma.vercel.app) |
+| `NEXT_PUBLIC_CONTACT_EMAIL` | optional; support address shown on Contact, Terms and Privacy |
+
+7. Redeploy. Buy Plus with Stripe's test card 4242 4242 4242 4242; Settings should show "Plus" within seconds. Cancel in Manage billing and confirm the plan returns to Free at period end.
+8. Going live repeats steps 3–6 with live-mode keys and prices.

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { CharacterAvatar } from "@/components/character-avatar";
 import { DeleteCharacterButton } from "@/components/delete-character";
 import { getBackend } from "@/lib/server/backend";
+import { planFor } from "@/lib/server/plan";
 import { requireContext } from "@/lib/server/session";
 
 export const metadata: Metadata = { title: "Your characters" };
@@ -12,6 +13,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const { deleted } = await searchParams;
   const ctx = await requireContext();
   const characters = await getBackend().data.listCharacters(ctx);
+  const plan = await planFor(ctx);
   return (
     <div>
       {deleted && (
@@ -21,7 +23,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       )}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-sm text-muted">Welcome, {ctx.user.displayName}</p>
+          <p className="text-sm text-muted">
+            Welcome, {ctx.user.displayName} ·{" "}
+            <Link href="/settings#plan" className="underline-offset-4 hover:underline" data-testid="plan-chip">
+              {plan.name} plan{plan.id === "pro" ? "" : " · see plans"}
+            </Link>
+          </p>
           <h1 className="mt-1 font-display text-4xl">Your characters</h1>
         </div>
         <Link

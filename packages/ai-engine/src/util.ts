@@ -66,6 +66,7 @@ export async function* readSseData(body: ReadableStream<Uint8Array>): AsyncGener
 
 /** Known list prices (USD per 1M text tokens), checked Dec 12, 2026 on the vendors' pricing pages. */
 export const KNOWN_PRICING: Record<string, ModelPricing> = {
+  "gpt-6-luna": { inputPerMillionUsd: 0.1, outputPerMillionUsd: 0.5 },
   "gpt-4.1-mini": { inputPerMillionUsd: 0.4, outputPerMillionUsd: 1.6 },
   "gpt-4o-mini": { inputPerMillionUsd: 0.15, outputPerMillionUsd: 0.6 },
   "gemini-2.5-flash-lite": { inputPerMillionUsd: 0.1, outputPerMillionUsd: 0.4 },

@@ -1,3 +1,4 @@
+import type { PlanId, SubscriptionRecord, SubscriptionStatus } from "@samiam/payments";
 import type {
   AppUser,
   Character,
@@ -84,6 +85,26 @@ export interface DataAdapter {
    * "cap" = the reservation would exceed the cap; "unavailable" = usage can't be recorded (e.g. migration 0006 not run).
    */
   reserveTtsChars(ctx: AuthedContext, chars: number, cap: number): Promise<"ok" | "cap" | "unavailable">;
+
+  // Plans and billing (D-037, D-038)
+  /** The signed-in user's plan. Falls back to "free" if it can't be read (e.g. migration 0007 not run). */
+  getPlan(ctx: AuthedContext): Promise<PlanId>;
+  /** The user's most recent subscription (for the billing section and the customer portal), or null. */
+  getSubscription(ctx: AuthedContext): Promise<SubscriptionSummary | null>;
+  /** This user's own estimated AI cost in USD since the given time. Throws if it can't be computed. */
+  userMonthlyAiSpendUsd(ctx: AuthedContext, since: Date): Promise<number>;
+}
+
+export interface SubscriptionSummary {
+  plan: PlanId;
+  status: SubscriptionStatus;
+  customerRef: string | null;
+  currentPeriodEnd: string | null;
+}
+
+/** Trusted server-side writes that no user may make (Stripe webhook). */
+export interface BillingAdmin {
+  saveSubscription(record: SubscriptionRecord): Promise<void>;
 }
 
 export interface ProfilePatch {
@@ -96,4 +117,6 @@ export interface Backend {
   mode: BackendMode;
   auth: AuthAdapter;
   data: DataAdapter;
+  /** null when the server has no privileged credentials (Supabase: SUPABASE_SERVICE_ROLE_KEY unset). */
+  billing: BillingAdmin | null;
 }

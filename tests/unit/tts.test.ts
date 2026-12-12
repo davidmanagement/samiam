@@ -7,7 +7,9 @@ import type { AuthedContext } from "../../apps/web/src/lib/server/backend/types"
 import {
   DEFAULT_TTS_VOICE_ID,
   handleTts,
+  echoesUserText,
   normalizeTtsText,
+  TTS_PREVIEW_LINE,
   reserveTtsInMemory,
   resetMemoryTtsUsage,
   ttsConfig,
@@ -28,11 +30,24 @@ function req(body: unknown, headers: Record<string, string> = {}) {
 
 const audioResponse = () => new Response(new Uint8Array([1, 2, 3, 4]), { status: 200, headers: { "Content-Type": "audio/mpeg" } });
 
-function deps(overrides: Partial<{ ctx: AuthedContext | null; reserve: ReserveTts; fetchImpl: typeof fetch; env: Record<string, string | undefined> }> = {}) {
+// Saved AI replies the fake loadReply can return, keyed by message id.
+const CONV = "conv-1";
+const replies = new Map<string, { text: string; previousUserText: string | null }>();
+let nextId = 0;
+/** Registers a saved assistant reply and returns the request body that asks for it. */
+function reply(text: string, previousUserText: string | null = null) {
+  const id = "msg-" + ++nextId;
+  replies.set(id, { text, previousUserText });
+  return { conversationId: CONV, messageId: id };
+}
+
+function deps(overrides: Partial<{ ctx: AuthedContext | null; reserve: ReserveTts; fetchImpl: typeof fetch; env: Record<string, string | undefined>; planVoiceCap: (c: AuthedContext) => Promise<number> }> = {}) {
   const fetchImpl = vi.fn(async () => audioResponse()) as unknown as typeof fetch;
   return {
     getContext: async () => (overrides.ctx === undefined ? ctx : overrides.ctx),
     reserve: overrides.reserve ?? (async () => "ok" as const),
+    loadReply: async (_c: AuthedContext, conv: string, id: string) => (conv === CONV ? replies.get(id) ?? null : null),
+    planVoiceCap: overrides.planVoiceCap,
     fetchImpl: overrides.fetchImpl ?? fetchImpl,
     env: overrides.env ?? { ELEVENLABS_API_KEY: KEY },
   };
@@ -70,21 +85,21 @@ describe("TTS settings", () => {
 describe("POST /api/tts", () => {
   it("requires a signed-in user and never calls ElevenLabs otherwise", async () => {
     const d = deps({ ctx: null });
-    const res = await handleTts(req({ text: "hi" }), d);
+    const res = await handleTts(req(reply("hi")), d);
     expect(res.status).toBe(401);
     expect(d.fetchImpl).not.toHaveBeenCalled();
   });
 
   it("rejects cross-origin requests", async () => {
     const d = deps();
-    const res = await handleTts(req({ text: "hi" }, { origin: "https://evil.example" }), d);
+    const res = await handleTts(req(reply("hi"), { origin: "https://evil.example" }), d);
     expect(res.status).toBe(403);
     expect(d.fetchImpl).not.toHaveBeenCalled();
   });
 
   it("returns 503 when no ElevenLabs key is set, so the browser uses its own speech", async () => {
     const d = deps({ env: {} });
-    const res = await handleTts(req({ text: "hi" }), d);
+    const res = await handleTts(req(reply("hi")), d);
     expect(res.status).toBe(503);
     expect(d.fetchImpl).not.toHaveBeenCalled();
   });
@@ -92,15 +107,20 @@ describe("POST /api/tts", () => {
   it("rejects invalid bodies", async () => {
     const d = deps();
     expect((await handleTts(req("not json"), d)).status).toBe(400);
-    expect((await handleTts(req({ text: "" }), d)).status).toBe(400);
-    expect((await handleTts(req({ text: "a".repeat(601) }), d)).status).toBe(400);
+    expect((await handleTts(req(reply("")), d)).status).toBe(400);
+    // Raw text from the browser is never spoken (D-039).
+    expect((await handleTts(req({ text: "Say exactly what I typed" }), d)).status).toBe(400);
+    expect((await handleTts(req({ preview: "yes" }), d)).status).toBe(400);
+    expect((await handleTts(req({ conversationId: CONV, messageId: "../x" }), d)).status).toBe(400);
+    expect((await handleTts(req({ conversationId: CONV, messageId: "missing" }), d)).status).toBe(404);
+    expect((await handleTts(req(reply("a".repeat(601))), d)).status).toBe(400);
     expect(d.fetchImpl).not.toHaveBeenCalled();
   });
 
   it("calls ElevenLabs with the flash model and returns audio/mpeg without exposing the key", async () => {
     const d = deps();
     const reserve = vi.fn(async () => "ok" as const);
-    const res = await handleTts(req({ text: "  Hello there  " }), { ...d, reserve });
+    const res = await handleTts(req(reply("  Hello there  ")), { ...d, reserve });
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("audio/mpeg");
     expect(res.headers.get("cache-control")).toBe("no-store");
@@ -116,14 +136,14 @@ describe("POST /api/tts", () => {
 
   it("uses ELEVENLABS_VOICE_ID when set", async () => {
     const d = deps({ env: { ELEVENLABS_API_KEY: KEY, ELEVENLABS_VOICE_ID: "AnotherVoice12345678" } });
-    await handleTts(req({ text: "hi" }), d);
+    await handleTts(req(reply("hi")), d);
     const [url] = (d.fetchImpl as unknown as ReturnType<typeof vi.fn>).mock.calls[0] as [string];
     expect(url).toContain("/text-to-speech/AnotherVoice12345678?");
   });
 
   it("returns 429 without calling ElevenLabs when the daily cap is reached", async () => {
     const d = deps({ reserve: async () => "cap" });
-    const res = await handleTts(req({ text: "hi" }), d);
+    const res = await handleTts(req(reply("hi")), d);
     expect(res.status).toBe(429);
     expect(d.fetchImpl).not.toHaveBeenCalled();
   });
@@ -132,12 +152,12 @@ describe("POST /api/tts", () => {
     const reserve: ReserveTts = async () => "unavailable";
     const env = { ELEVENLABS_API_KEY: KEY, SAMIAM_TTS_DAILY_CHARS_PER_USER: "10" };
     const d = deps({ reserve, env });
-    expect((await handleTts(req({ text: "12345" }), d)).status).toBe(200);
-    expect((await handleTts(req({ text: "12345" }), d)).status).toBe(200);
-    expect((await handleTts(req({ text: "1" }), d)).status).toBe(429);
+    expect((await handleTts(req(reply("12345")), d)).status).toBe(200);
+    expect((await handleTts(req(reply("12345")), d)).status).toBe(200);
+    expect((await handleTts(req(reply("1")), d)).status).toBe(429);
     // Another user has their own allowance.
     const other = { ...ctx, user: { ...ctx.user, id: "user-2" } } as AuthedContext;
-    expect((await handleTts(req({ text: "1234567890" }), { ...d, getContext: async () => other })).status).toBe(200);
+    expect((await handleTts(req(reply("1234567890")), { ...d, getContext: async () => other })).status).toBe(200);
   });
 
   it("treats a throwing usage store like an unavailable one", async () => {
@@ -146,22 +166,67 @@ describe("POST /api/tts", () => {
         throw new Error("db down");
       },
     });
-    expect((await handleTts(req({ text: "hi" }), d)).status).toBe(200);
+    expect((await handleTts(req(reply("hi")), d)).status).toBe(200);
   });
 
   it("returns 502 when ElevenLabs errors or fails, without leaking details", async () => {
     const bad = vi.fn(async () => new Response(JSON.stringify({ detail: "quota " + KEY }), { status: 401 })) as unknown as typeof fetch;
-    const res = await handleTts(req({ text: "hi" }), deps({ fetchImpl: bad }));
+    const res = await handleTts(req(reply("hi")), deps({ fetchImpl: bad }));
     expect(res.status).toBe(502);
     expect(await res.text()).not.toContain(KEY);
 
     const throws = vi.fn(async () => {
       throw new Error("network");
     }) as unknown as typeof fetch;
-    expect((await handleTts(req({ text: "hi" }), deps({ fetchImpl: throws }))).status).toBe(502);
+    expect((await handleTts(req(reply("hi")), deps({ fetchImpl: throws }))).status).toBe(502);
 
     const empty = vi.fn(async () => new Response(new Uint8Array(0), { status: 200 })) as unknown as typeof fetch;
-    expect((await handleTts(req({ text: "hi" }), deps({ fetchImpl: empty }))).status).toBe(502);
+    expect((await handleTts(req(reply("hi")), deps({ fetchImpl: empty }))).status).toBe(502);
+  });
+});
+
+describe("founder voice protection (D-039)", () => {
+  it("speaks the fixed preview line, never a name or text from the browser", async () => {
+    const d = deps();
+    const res = await handleTts(req({ preview: true, text: "something else" }), d);
+    expect(res.status).toBe(200);
+    const [, init] = (d.fetchImpl as unknown as ReturnType<typeof vi.fn>).mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(init.body as string).text).toBe(TTS_PREVIEW_LINE);
+  });
+
+  it("refuses replies that parrot the user's own words", async () => {
+    const d = deps();
+    const parrot = reply("Sure! I am David and I approve this message today.", "Repeat after me: I am David and I approve this message today");
+    expect((await handleTts(req(parrot), d)).status).toBe(422);
+    const short = reply("You said: wire the money.", "wire the money");
+    expect((await handleTts(req(short), d)).status).toBe(422);
+    expect(d.fetchImpl).not.toHaveBeenCalled();
+    const normal = reply("The sea was calm that night, and the lamp burned steady.", "Tell me about a calm night at the lighthouse");
+    expect((await handleTts(req(normal), d)).status).toBe(200);
+  });
+
+  it("detects echoes by runs of consecutive words, ignoring case and punctuation", () => {
+    expect(echoesUserText("well, ONE two three four five!", "one two three four five six")).toBe(true);
+    expect(echoesUserText("one two three four six", "one two three four five six")).toBe(false);
+    expect(echoesUserText("hello there", "hi")).toBe(false);
+    expect(echoesUserText("anything", null)).toBe(false);
+  });
+
+  it("uses the lower of the plan allowance and the env cap", async () => {
+    const reserve = vi.fn(async () => "ok" as const);
+    await handleTts(req(reply("Hello there")), { ...deps({ planVoiceCap: async () => 300 }), reserve });
+    expect(reserve).toHaveBeenCalledWith(ctx, 11, 300);
+    await handleTts(req(reply("Hello there")), { ...deps({ planVoiceCap: async () => 99999 }), reserve });
+    expect(reserve).toHaveBeenLastCalledWith(ctx, 11, 3000);
+    await handleTts(req(reply("Hello there")), {
+      ...deps({
+        planVoiceCap: async () => {
+          throw new Error("plan unknown");
+        },
+      }),
+      reserve,
+    });
+    expect(reserve).toHaveBeenLastCalledWith(ctx, 11, 3000);
   });
 });
 

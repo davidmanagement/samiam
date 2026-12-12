@@ -7,6 +7,7 @@ import {
   createChatProviderFromEnv,
   estimateCostMicros,
   readSseData,
+  isReasoningModel,
   resolveProviderChoice,
   type ChatRequest,
   type FetchLike,
@@ -74,13 +75,41 @@ describe("OpenAI adapter (mocked HTTP)", () => {
       else done = ev;
     }
     expect(deltas.join("")).toBe("I am well.");
-    expect(done).toEqual({ type: "done", usage: { inputTokens: 42, outputTokens: 3 }, model: "gpt-4.1-mini" });
+    expect(done).toEqual({ type: "done", usage: { inputTokens: 42, outputTokens: 3 }, model: "gpt-6-luna" });
     expect(calls).toHaveLength(1);
     expect(calls[0].url).toBe("https://api.openai.com/v1/chat/completions");
     expect((calls[0].init.headers as Record<string, string>).Authorization).toBe("Bearer " + FAKE_KEY);
     const body = JSON.parse(String(calls[0].init.body));
-    expect(body).toMatchObject({ model: "gpt-4.1-mini", stream: true, stream_options: { include_usage: true }, max_completion_tokens: 123 });
+    expect(body).toMatchObject({ model: "gpt-6-luna", stream: true, stream_options: { include_usage: true }, max_completion_tokens: 123, reasoning_effort: "none" });
+    // Reasoning models reject a custom temperature.
+    expect(body).not.toHaveProperty("temperature");
     expect(body.messages).toEqual(request.messages);
+  });
+
+  it("sends temperature (not reasoning_effort) to older non-reasoning models, and honors OPENAI_REASONING_EFFORT", () => {
+    const old = new OpenAIChatProvider({ apiKey: FAKE_KEY, model: "gpt-4o-mini" }).body(request);
+    expect(old).toMatchObject({ temperature: 0.8 });
+    expect(old).not.toHaveProperty("reasoning_effort");
+    expect(isReasoningModel("gpt-6-luna")).toBe(true);
+    expect(isReasoningModel("gpt-5-mini")).toBe(true);
+    expect(isReasoningModel("o4-mini")).toBe(true);
+    expect(isReasoningModel("gpt-4.1-mini")).toBe(false);
+    const low = createChatProviderFromEnv({ OPENAI_API_KEY: FAKE_KEY, OPENAI_REASONING_EFFORT: "low" }) as OpenAIChatProvider;
+    expect(low.body(request)).toMatchObject({ reasoning_effort: "low" });
+    const junk = createChatProviderFromEnv({ OPENAI_API_KEY: FAKE_KEY, OPENAI_REASONING_EFFORT: "turbo" }) as OpenAIChatProvider;
+    expect(junk.body(request)).toMatchObject({ reasoning_effort: "none" });
+  });
+
+  it("retries once without optional tuning fields when the API answers 400", async () => {
+    let n = 0;
+    const { calls, fetchImpl } = mockFetch(() => (++n === 1 ? new Response('{"error":{"message":"Unsupported parameter"}}', { status: 400 }) : streamResponse(sse)));
+    const res = await new OpenAIChatProvider({ apiKey: FAKE_KEY, fetch: fetchImpl }).generate(request);
+    expect(res.content).toBe("I am well.");
+    expect(calls).toHaveLength(2);
+    const second = JSON.parse(String(calls[1].init.body));
+    expect(second).not.toHaveProperty("reasoning_effort");
+    expect(second).not.toHaveProperty("temperature");
+    expect(second).toMatchObject({ model: "gpt-6-luna", max_completion_tokens: 123 });
   });
 
   it("collects a full response with generate()", async () => {
@@ -158,10 +187,18 @@ describe("provider selection from env", () => {
     expect(() => createChatProviderFromEnv({ AI_PROVIDER: "openai" })).toThrow(/OPENAI_API_KEY/);
     expect(() => createChatProviderFromEnv({ AI_PROVIDER: "grok" })).toThrow(/AI_PROVIDER/);
   });
+
+  it("SAMIAM_AI_PROVIDER selects the provider and falls back to the stand-in with no key", () => {
+    expect(createChatProviderFromEnv({ OPENAI_API_KEY: FAKE_KEY, GEMINI_API_KEY: FAKE_KEY, SAMIAM_AI_PROVIDER: "gemini" }).id).toBe("gemini");
+    expect(createChatProviderFromEnv({ OPENAI_API_KEY: FAKE_KEY, SAMIAM_AI_PROVIDER: "standin" }).isStandIn).toBe(true);
+    expect(createChatProviderFromEnv({}).isStandIn).toBe(true);
+    expect(() => createChatProviderFromEnv({ SAMIAM_AI_PROVIDER: "openai" })).toThrow(/OPENAI_API_KEY/);
+  });
   it("estimates cost in micro-dollars from list prices", () => {
     const openai = createChatProviderFromEnv({ OPENAI_API_KEY: FAKE_KEY });
     const gemini = createChatProviderFromEnv({ GEMINI_API_KEY: FAKE_KEY });
-    expect(estimateCostMicros({ inputTokens: 1500, outputTokens: 200 }, openai.pricing)).toBe(920);
+    expect(openai.model).toBe("gpt-6-luna");
+    expect(estimateCostMicros({ inputTokens: 1500, outputTokens: 200 }, openai.pricing)).toBe(250);
     expect(estimateCostMicros({ inputTokens: 1500, outputTokens: 200 }, gemini.pricing)).toBe(230);
     expect(estimateCostMicros({ inputTokens: 1500, outputTokens: 200 }, createChatProviderFromEnv({}).pricing)).toBe(0);
     const custom = createChatProviderFromEnv({ OPENAI_API_KEY: FAKE_KEY, OPENAI_MODEL: "new-model", AI_PRICE_INPUT_PER_M: "1", AI_PRICE_OUTPUT_PER_M: "2" });

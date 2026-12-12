@@ -65,7 +65,7 @@ export function ChatRoom({ conversationId, character, initialMessages, used, cap
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const dictationBase = useRef("");
 
-  const speech = useReadAloud(character.voicePresetId);
+  const speech = useReadAloud(character.voicePresetId, conversationId);
   const speechRef = useRef(speech);
   speechRef.current = speech;
   const mic = useSpeechToText((text) => setInput((dictationBase.current ? dictationBase.current + " " : "") + text));
@@ -276,6 +276,14 @@ export function ChatRoom({ conversationId, character, initialMessages, used, cap
             }
           >
             {notice.text}
+            {notice.kind === "limit" && /See Plans/.test(notice.text) && (
+              <>
+                {" "}
+                <a href="/pricing" className="font-medium underline underline-offset-4">
+                  View plans
+                </a>
+              </>
+            )}
           </p>
         )}
         <form

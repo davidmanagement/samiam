@@ -38,8 +38,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">{children}</main>
-      <footer className="mx-auto max-w-6xl px-6 pb-10 text-xs text-muted">
-        Signed in as {user.email}. SamIAm characters are AI, not real people.
+      <footer className="mx-auto flex max-w-6xl flex-col gap-2 px-6 pb-10 text-xs text-muted sm:flex-row sm:justify-between">
+        <span>Signed in as {user.email}. SamIAm characters are AI, not real people.</span>
+        <nav aria-label="Footer" className="flex flex-wrap gap-x-4">
+          <Link href="/pricing" className="hover:text-ink">Plans</Link>
+          <Link href="/terms" className="hover:text-ink">Terms</Link>
+          <Link href="/privacy" className="hover:text-ink">Privacy</Link>
+          <Link href="/contact" className="hover:text-ink">Contact</Link>
+        </nav>
       </footer>
     </div>
   );

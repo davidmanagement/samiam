@@ -14,6 +14,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 const TTS_MAX_CHARS = 600;
 
 /**
+ * What the server voice may speak: a saved AI reply (by id) or the fixed preview line. The browser never sends
+ * text to /api/tts, so nobody can make the founder's cloned voice say their own words (D-039).
+ */
+export type SpeechSource = { conversationId: string; messageId: string } | { preview: true };
+
+/**
  * Shared player: tries the server's ElevenLabs voice (/api/tts) first and falls back silently to browser speech
  * when the route is unconfigured, errors, hits the daily cap, or the audio can't play.
  */
@@ -64,15 +70,15 @@ export function createVoicePlayer() {
     }
   }
 
-  async function fetchSpeech(text: string, gen: number): Promise<Blob | null> {
-    if (serverVoiceOff || text.length > TTS_MAX_CHARS) return null;
+  async function fetchSpeech(text: string, source: SpeechSource | null, gen: number): Promise<Blob | null> {
+    if (!source || serverVoiceOff || text.length > TTS_MAX_CHARS) return null;
     controller = new AbortController();
     const timer = setTimeout(() => controller?.abort(), 25000);
     try {
       const res = await fetch("/api/tts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text }),
+        body: JSON.stringify(source),
         signal: controller.signal,
       });
       if (res.status === 503) serverVoiceOff = true;
@@ -108,12 +114,12 @@ export function createVoicePlayer() {
     });
   }
 
-  /** Speaks text. Resolves when playback ends (or fails). */
-  async function speak(presetId: string, text: string) {
+  /** Speaks text. Resolves when playback ends (or fails). The server voice is used only for a SpeechSource. */
+  async function speak(presetId: string, text: string, source: SpeechSource | null = null) {
     stop();
     const gen = generation;
     unlock();
-    const blob = await fetchSpeech(text.trim(), gen);
+    const blob = await fetchSpeech(text.trim(), source, gen);
     if (gen !== generation) return;
     if (blob) {
       const played = await playBlob(blob);
@@ -149,7 +155,7 @@ function useVoicePlayer() {
  * Read-aloud for chat replies: ElevenLabs through /api/tts when available, browser speech otherwise.
  * Availability follows browser speech support, so the fallback always exists when the buttons are enabled.
  */
-export function useReadAloud(presetId: string) {
+export function useReadAloud(presetId: string, conversationId: string) {
   const get = useVoicePlayer();
   const [available, setAvailable] = useState<boolean | null>(null);
   const [playingId, setPlayingId] = useState<string | null>(null);
@@ -171,13 +177,13 @@ export function useReadAloud(presetId: string) {
       }
       playingRef.current = id;
       setPlayingId(id);
-      await p.speak(presetId, text);
+      await p.speak(presetId, text, { conversationId, messageId: id });
       if (playingRef.current === id) {
         playingRef.current = null;
         setPlayingId(null);
       }
     },
-    [get, presetId],
+    [get, presetId, conversationId],
   );
 
   return { available, playingId, toggle };
@@ -241,7 +247,7 @@ export function useAiVoicePreview() {
       }
       playingRef.current = presetId;
       setPlaying(presetId);
-      await p.speak(presetId, text);
+      await p.speak(presetId, text, { preview: true });
       if (playingRef.current === presetId) {
         playingRef.current = null;
         setPlaying(null);

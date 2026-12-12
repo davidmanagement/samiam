@@ -16,6 +16,10 @@ export interface LandingProps {
   heroMedia?: ReactNode;
   /** When set, the visitor is signed in: sign-up / log-in calls to action become this dashboard link. */
   signedInCta?: Cta;
+  /** Extra header links shown before the log-in link (e.g. Pricing). */
+  navLinks?: Cta[];
+  /** Footer links (e.g. Pricing, Terms, Privacy, Contact). */
+  footerLinks?: Cta[];
 }
 
 const steps = [
@@ -97,7 +101,7 @@ function CharacterPreview() {
   );
 }
 
-export function Landing({ primaryCta, secondaryCta, headerLink, statusNote, heroMedia, signedInCta }: LandingProps) {
+export function Landing({ primaryCta, secondaryCta, headerLink, statusNote, heroMedia, signedInCta, navLinks, footerLinks }: LandingProps) {
   const primary = signedInCta ?? primaryCta;
   return (
     <div className="min-h-screen bg-paper font-sans text-ink antialiased">
@@ -105,7 +109,12 @@ export function Landing({ primaryCta, secondaryCta, headerLink, statusNote, hero
         <a href="#top" aria-label="SamIAm home">
           <Wordmark />
         </a>
-        <nav className="flex items-center gap-3 text-sm">
+        <nav className="flex items-center gap-1 text-sm sm:gap-3">
+          {navLinks?.map((l) => (
+            <a key={l.href} href={l.href} className="inline-flex rounded-full px-3 py-2 text-muted hover:text-ink sm:px-4">
+              {l.label}
+            </a>
+          ))}
           {signedInCta ? null : headerLink && (
             <a href={headerLink.href} className="inline-flex rounded-full px-3 py-2 text-muted hover:text-ink sm:px-4">
               {headerLink.label}
@@ -205,6 +214,15 @@ export function Landing({ primaryCta, secondaryCta, headerLink, statusNote, hero
       <footer className="border-t border-line">
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-6 py-8 text-sm text-muted sm:flex-row sm:items-center sm:justify-between">
           <p>© 2026 SamIAm. Characters on SamIAm are AI, not real people.</p>
+          {footerLinks?.length ? (
+            <nav aria-label="Footer" className="flex flex-wrap gap-x-4 gap-y-1">
+              {footerLinks.map((l) => (
+                <a key={l.href} href={l.href} className="hover:text-ink">
+                  {l.label}
+                </a>
+              ))}
+            </nav>
+          ) : null}
           <p>Prepared with AI assistance.</p>
         </div>
       </footer>

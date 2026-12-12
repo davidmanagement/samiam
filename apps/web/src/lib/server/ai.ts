@@ -1,7 +1,7 @@
 import { createChatProviderFromEnv, type ChatModelProvider, type ChatUsage } from "@samiam/ai-engine";
 import { defaultOutputSafety } from "@samiam/character-engine";
 import { HeuristicMemoryExtractor, HeuristicSummarizer, ModelMemoryExtractor, ModelSummarizer, type CompleteFn } from "@samiam/memory-engine";
-import { DEFAULT_DAILY_MESSAGE_CAP, MAX_DAILY_MESSAGE_CAP, type AppUser } from "@samiam/shared";
+import { MAX_DAILY_MESSAGE_CAP, type AppUser } from "@samiam/shared";
 import { monthlyAiBudgetUsd } from "./budget";
 import type { ChatDeps, TurnHelpers } from "./chat";
 
@@ -12,8 +12,11 @@ function intFromEnv(value: string | undefined, fallback: number, min: number, ma
   return Number.isInteger(n) && n >= min && n <= max ? n : fallback;
 }
 
-/** App-wide daily reply cap per user (protects future API costs). Users can choose a lower one in Settings. */
-export const globalDailyCap = (env: Env = process.env) => intFromEnv(env.SAMIAM_DAILY_MESSAGE_CAP, DEFAULT_DAILY_MESSAGE_CAP, 1, MAX_DAILY_MESSAGE_CAP);
+/**
+ * Optional app-wide ceiling on daily replies per user (SAMIAM_DAILY_MESSAGE_CAP). Each plan sets its own daily
+ * allowance (packages/payments/src/plans.ts); this env var only lowers it for everyone, e.g. in an emergency.
+ */
+export const globalDailyCap = (env: Env = process.env) => intFromEnv(env.SAMIAM_DAILY_MESSAGE_CAP, MAX_DAILY_MESSAGE_CAP, 1, MAX_DAILY_MESSAGE_CAP);
 
 export const contextBudgetTokens = (env: Env = process.env) => intFromEnv(env.SAMIAM_CONTEXT_BUDGET_TOKENS, 3000, 200, 100000);
 

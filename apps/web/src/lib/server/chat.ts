@@ -9,7 +9,8 @@ import {
 } from "@samiam/character-engine";
 import { assembleContext, rankMemories, type ContextTurn, type MemoryCandidate, type MemoryExtractor, type Summarizer } from "@samiam/memory-engine";
 import { MAX_CHAT_MESSAGE, MAX_MEMORIES_PER_CHARACTER, type ChatMessageRecord, type MemoryItem } from "@samiam/shared";
-import { checkMonthlyBudget, startOfUtcMonth } from "./budget";
+import { getPlan, type Plan } from "@samiam/payments";
+import { checkMonthlyBudget, startOfNextUtcMonth, startOfUtcMonth } from "./budget";
 import type { AuthedContext, Backend } from "./backend/types";
 
 export interface TurnHelpers {
@@ -49,9 +50,13 @@ function utcMidnight(now: Date): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
 }
 
-function capFor(ctx: AuthedContext, globalCap: number): number {
-  return ctx.user.dailyMessageCap ? Math.min(ctx.user.dailyMessageCap, globalCap) : globalCap;
+/** Daily reply cap: the plan's allowance, lowered by the env ceiling and by the user's own limit from Settings. */
+export function capFor(ctx: AuthedContext, globalCap: number, plan: Plan): number {
+  const base = Math.min(plan.limits.messagesPerDay, globalCap);
+  return ctx.user.dailyMessageCap ? Math.min(ctx.user.dailyMessageCap, base) : base;
 }
+
+const monthDay = (d: Date) => d.toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
 
 /** Saves new memories: skips duplicates, replaces keyed slots, and keeps at most MAX_MEMORIES_PER_CHARACTER. */
 export async function rememberFacts(
@@ -119,14 +124,19 @@ export async function* runChatTurn(ctx: AuthedContext, conversationId: string, r
   }
 
   const now = (deps.now ?? (() => new Date()))();
-  const cap = capFor(ctx, deps.globalCap);
+  const plan = getPlan(await data.getPlan(ctx).catch(() => "free"));
+  const cap = capFor(ctx, deps.globalCap, plan);
   const used = await data.countChatUsageSince(ctx, utcMidnight(now));
   if (used >= cap) {
+    const personal = ctx.user.dailyMessageCap !== null && ctx.user.dailyMessageCap === cap;
     yield {
       type: "limit",
       used,
       cap,
-      message: "You've reached today's limit of " + cap + " messages. It resets at midnight UTC. You can change your personal limit in Settings.",
+      message: personal
+        ? "You've reached today's limit of " + cap + " messages (your personal limit). It resets at midnight UTC. You can change it in Settings."
+        : "You've reached today's " + plan.name + " plan limit of " + cap + " messages. It resets at midnight UTC." +
+          (plan.id === "pro" ? "" : " See Plans for a bigger daily allowance."),
     };
     return;
   }
@@ -137,6 +147,20 @@ export async function* runChatTurn(ctx: AuthedContext, conversationId: string, r
     const budget = await checkMonthlyBudget(() => data.monthlyAiSpendUsd(ctx, startOfUtcMonth(now)), deps.monthlyBudgetUsd, now);
     if (!budget.allowed) {
       yield { type: "budget", message: budget.message };
+      return;
+    }
+    // Per-user monthly AI allowance for the plan (protects gross margin). If it can't be read (for example
+    // migration 0007 not run yet) the global cap above still protects spend, so the turn goes ahead.
+    const mine = await data.userMonthlyAiSpendUsd(ctx, startOfUtcMonth(now)).catch(() => null);
+    if (mine !== null && mine >= plan.limits.monthlyAiBudgetUsd) {
+      yield {
+        type: "limit",
+        used,
+        cap,
+        message:
+          "You've used this month's AI allowance on the " + plan.name + " plan. It resets on " + monthDay(startOfNextUtcMonth(now)) + "." +
+          (plan.id === "pro" ? "" : " See Plans for a bigger allowance."),
+      };
       return;
     }
   }

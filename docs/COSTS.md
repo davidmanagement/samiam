@@ -10,19 +10,20 @@
 | GitHub Actions | Free for public repos | CI (lint, types, tests, build, e2e) | Free minutes for public repos | In use |
 | GitHub Pages | Free | Static landing page | 1 GB site, soft 100 GB/month bandwidth | In use |
 | Supabase | Free | Postgres, Auth | 500 MB DB, 50k monthly active users, project pauses after 1 week without activity, 2 free projects | Project created |
-| Vercel | Hobby (free) | Hosting the web app | Non-commercial use only (see KNOWN_ISSUES K-9) | Not created yet |
+| Vercel | Hobby (free) | Hosting the web app | Non-commercial use only (see KNOWN_ISSUES K-9); Pro needed before charging (PAY-TO-LAUNCH) | In use |
 | Browser speech (Web Speech API) | Free, built into browsers | Voice input and read-aloud | Not available in every browser; Chrome's speech recognition is processed by Google | In use |
 | PGlite, Playwright, Vitest | Open source | Tests | n/a | In use |
 
 ## Estimated AI cost per message (not yet incurred)
 
-List prices per 1M text tokens, as shown on the vendors' pricing pages on Dec 12, 2026: OpenAI **gpt-4.1-mini** $0.40 in / $1.60 out; OpenAI **gpt-4o-mini** $0.15 / $0.60 (OpenAI's model page marks it deprecated); Google **gemini-2.5-flash-lite** (paid tier) $0.10 / $0.40.
+List prices per 1M text tokens, as shown on the vendors' pricing pages on Dec 12, 2026: OpenAI **gpt-6-luna** (default since D-036) $0.10 in / $0.50 out; OpenAI **gpt-4.1-mini** (listed as deprecated) $0.40 in / $1.60 out; OpenAI **gpt-4o-mini** $0.15 / $0.60 (OpenAI's model page marks it deprecated); Google **gemini-2.5-flash-lite** (paid tier) $0.10 / $0.40.
 
 Assumptions per user message (estimates, not measured): the reply uses about 1,500 input tokens (character prompt, memories, summary, recent turns) and 200 output tokens. When a key is set, memory extraction adds about 400 in / 60 out. Summaries of older turns add roughly 120 in / 15 out per message on average.
 
 | Model | Reply | + memory and summary | **Per message** | Per 1,000 messages | One user at the 50/day cap for 30 days |
 | --- | --- | --- | --- | --- | --- |
-| gpt-4.1-mini (default for OpenAI) | $0.00092 | $0.00033 | **≈ $0.0012** | ≈ $1.25 | ≈ $1.87 |
+| gpt-6-luna (default for OpenAI, D-036) | $0.00025 | $0.00009 | **≈ $0.00034** | ≈ $0.34 | ≈ $0.51 |
+| gpt-4.1-mini (previous default) | $0.00092 | $0.00033 | **≈ $0.0012** | ≈ $1.25 | ≈ $1.87 |
 | gpt-4o-mini | $0.00035 | $0.00012 | **≈ $0.0005** | ≈ $0.47 | ≈ $0.70 |
 | gemini-2.5-flash-lite (default for Gemini) | $0.00023 | $0.00008 | **≈ $0.0003** | ≈ $0.31 | ≈ $0.47 |
 | Built-in stand-in | $0 | $0 | **$0** | $0 | $0 |
@@ -51,3 +52,17 @@ Assumptions per user message (estimates, not measured): the reply uses about 1,5
 - **Payments** (Phase 5): per-transaction fees only.
 
 Any spend requires founder approval with a hard cap.
+
+## Plans and gross margin (D-037)
+
+Prices and allowances live in `packages/payments/src/plans.ts`.
+
+| Plan | Price | Replies/day | Voice chars/day | Per-user AI ceiling/month | Worst-case cost/month* | Worst-case margin | Expected margin** |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Free | $0 | 25 | 300 | $0.30 | ≈ $0.66 | n/a | n/a (≈ $0.10 expected) |
+| Plus | $9.99 | 150 | 1,500 | $2.50 | ≈ $4.96 | ≥ 50% | ≈ 87% |
+| Pro | $24.99 | 500 | 3,000 | $6.00 | ≈ $10.80 | ≥ 57% | ≈ 88% |
+
+\* AI at the per-user ceiling + ElevenLabs Flash at the API list price of $0.04 per 1,000 characters for 30 full days + Stripe (2.9% + $0.30 per charge, plus 0.7% Billing). \*\* Users using about 20% of their allowances, gpt-6-luna at ≈ $0.00034 per message.
+
+Fixed costs once charging money (see `docs/launch/PAY-TO-LAUNCH.md`): Vercel Pro $20/month (required for commercial use), OpenAI usage (prepaid, from $5), ElevenLabs plan (currently the founder's Creator plan, $22/month). Break-even on fixed costs: about 3 Plus subscribers.

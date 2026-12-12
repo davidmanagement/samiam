@@ -15,6 +15,7 @@ import {
   type ConversationListItem,
   type MemoryItem,
 } from "@samiam/shared";
+import { getPlan, isPlanId, type PlanId, type SubscriptionRecord } from "@samiam/payments";
 import { titleFrom, validateMessageCap } from "./common";
 import { appearanceFromRow, characterFromRow, summaryFromRow, toSavePayload, type AppearanceRow, type CharacterRow } from "./mapping";
 import type { AuthedContext, Backend } from "./types";
@@ -95,8 +96,11 @@ function friendlySaveError(message: string): string {
   return "Could not save your character. Please try again.";
 }
 
-/** Supabase Auth (email/password) + Postgres with row-level security. Uses only the public anon key. */
-export function createSupabaseBackend(url: string, anonKey: string): Backend {
+/**
+ * Supabase Auth (email/password) + Postgres with row-level security. User requests use only the public anon key
+ * plus the user's own token. The service role key (optional) is used ONLY by the Stripe webhook to write subscriptions.
+ */
+export function createSupabaseBackend(url: string, anonKey: string, serviceRoleKey?: string): Backend {
   const client = (accessToken?: string): SupabaseClient =>
     createClient(url, anonKey, {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
@@ -425,6 +429,54 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
         if (typeof n !== "number" || !Number.isFinite(n)) return "unavailable";
         return n < 0 ? "cap" : "ok";
       },
+
+      async getPlan(ctx): Promise<PlanId> {
+        // SECURITY DEFINER function from migration 0007; any failure means Free.
+        const { data, error } = await client(ctx.tokens.accessToken).rpc("current_plan");
+        if (error) return "free";
+        return isPlanId(data) ? data : "free";
+      },
+
+      async getSubscription(ctx) {
+        const { data, error } = await client(ctx.tokens.accessToken)
+          .from("subscriptions")
+          .select("plan, status, customer_ref, current_period_end")
+          .eq("user_id", ctx.user.id)
+          .order("updated_at", { ascending: false })
+          .limit(1)
+          .maybeSingle<{ plan: string; status: SubscriptionRecord["status"]; customer_ref: string | null; current_period_end: string | null }>();
+        if (error || !data) return null;
+        return { plan: getPlan(data.plan).id, status: data.status, customerRef: data.customer_ref ?? null, currentPeriodEnd: data.current_period_end };
+      },
+
+      async userMonthlyAiSpendUsd(ctx) {
+        const { data, error } = await client(ctx.tokens.accessToken).rpc("my_monthly_ai_spend_usd");
+        if (error) throw new Error("Could not check this user's AI usage: " + error.message);
+        const n = typeof data === "string" ? Number(data) : data;
+        if (typeof n !== "number" || !Number.isFinite(n)) throw new Error("Could not check this user's AI usage.");
+        return n;
+      },
     },
+    billing: serviceRoleKey
+      ? {
+          async saveSubscription(record: SubscriptionRecord) {
+            const admin = createClient(url, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+            const { error } = await admin.from("subscriptions").upsert(
+              {
+                user_id: record.userId,
+                plan: record.plan,
+                status: record.status,
+                provider: "stripe",
+                provider_ref: record.providerRef,
+                customer_ref: record.customerRef,
+                price_id: record.priceId,
+                current_period_end: record.currentPeriodEnd,
+              },
+              { onConflict: "provider,provider_ref" },
+            );
+            if (error) throw new Error("Could not save the subscription.");
+          },
+        }
+      : null,
   };
 }

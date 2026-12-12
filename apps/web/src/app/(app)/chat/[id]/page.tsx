@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { deleteConversationAction } from "@/app/actions/chat";
 import { ChatRoom } from "@/components/chat/chat-room";
-import { effectiveDailyCap, getChatProvider, globalDailyCap, startOfUtcDay } from "@/lib/server/ai";
+import { getChatProvider, globalDailyCap, startOfUtcDay } from "@/lib/server/ai";
+import { capFor } from "@/lib/server/chat";
+import { planFor } from "@/lib/server/plan";
 import { getBackend } from "@/lib/server/backend";
 import { requireContext } from "@/lib/server/session";
 
@@ -18,10 +20,11 @@ export default async function ChatPage({ params }: { params: Promise<{ id: strin
   const data = getBackend().data;
   const conversation = await data.getConversation(ctx, id);
   if (!conversation) notFound();
-  const [character, messages, used] = await Promise.all([
+  const [character, messages, used, plan] = await Promise.all([
     data.getCharacter(ctx, conversation.characterId),
     data.listMessages(ctx, id),
     data.countChatUsageSince(ctx, startOfUtcDay(new Date())),
+    planFor(ctx),
   ]);
   if (!character) notFound();
   return (
@@ -31,7 +34,7 @@ export default async function ChatPage({ params }: { params: Promise<{ id: strin
         character={{ id: character.id, name: character.name, appearance: character.appearance, voicePresetId: character.voice.presetId }}
         initialMessages={messages}
         used={used}
-        cap={effectiveDailyCap(ctx.user, globalDailyCap())}
+        cap={capFor(ctx, globalDailyCap(), plan)}
         standIn={getChatProvider().isStandIn}
       />
       <form action={deleteConversationAction} className="mx-auto mt-6 max-w-3xl text-right">

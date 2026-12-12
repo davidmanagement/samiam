@@ -142,8 +142,11 @@ describe("monthly AI budget in chat turns (local backend)", () => {
   });
 
   it("under budget: calls the real provider", async () => {
+    // A fresh user: alice's own usage above is already past the Free plan's per-user monthly allowance.
+    const carol = await signUp("carol-budget@example.com");
+    const carolConv = await conversationFor(carol);
     const p = new CountingProvider();
-    const events = await turn(alice, aliceConv, deps(p));
+    const events = await turn(carol, carolConv, deps(p));
     expect(p.calls).toBeGreaterThan(0);
     expect(events.some((e) => e.type === "done")).toBe(true);
   });

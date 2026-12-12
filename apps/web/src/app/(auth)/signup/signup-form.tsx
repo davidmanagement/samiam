@@ -32,6 +32,17 @@ export function SignUpForm() {
         </span>
       </label>
       <SubmitButton>Create account</SubmitButton>
+      <p className="text-center text-xs text-muted">
+        By creating an account you agree to our{" "}
+        <Link href="/terms" className="underline underline-offset-4">
+          Terms of Service
+        </Link>{" "}
+        and{" "}
+        <Link href="/privacy" className="underline underline-offset-4">
+          Privacy Policy
+        </Link>
+        .
+      </p>
       <p className="text-center text-sm text-muted">
         Already have an account?{" "}
         <Link href="/login" className="font-medium text-ink underline underline-offset-4">

@@ -4,7 +4,7 @@ import { resolveBackendMode } from "./mode";
 import { createSupabaseBackend } from "./supabase";
 import type { Backend } from "./types";
 
-export type { AuthedContext, Backend, BackendMode, SessionTokens } from "./types";
+export type { AuthedContext, Backend, BackendMode, BillingAdmin, SessionTokens, SubscriptionSummary } from "./types";
 
 let backend: Backend | undefined;
 
@@ -21,7 +21,11 @@ export function getBackend(): Backend {
   const mode = resolveBackendMode(process.env);
   backend =
     mode === "supabase"
-      ? createSupabaseBackend(process.env.NEXT_PUBLIC_SUPABASE_URL as string, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY as string)
+      ? createSupabaseBackend(
+          process.env.NEXT_PUBLIC_SUPABASE_URL as string,
+          process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY as string,
+          process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || undefined,
+        )
       : createLocalBackend(localStorePath());
   return backend;
 }
