@@ -43,7 +43,10 @@ Assumptions per user message (estimates, not measured): the reply uses about 1,5
 
 ## Costs that will start in later phases (not committed)
 
-- **Voice/TTS** (Phase 4): per character. The founder's existing ElevenLabs plan may cover early testing.
+- **Voice/TTS** (D-032): read-aloud and voice previews use ElevenLabs with the founder's own authorized "David" voice and the cheapest model, `eleven_flash_v2_5`. This draws on credits already included in the founder's existing **ElevenLabs Creator plan**, so it adds no new subscription; once the plan's monthly credits run out, ElevenLabs stops or charges overage depending on the plan settings, and the app falls back to free browser speech.
+  - Hard cap: use a **restricted API key** (Text to Speech only) with a **monthly credit limit** set on the key. The app cannot exceed what that key allows.
+  - App cap: `SAMIAM_TTS_DAILY_CHARS_PER_USER` (default **3000** characters per user per UTC day), enforced on the server and recorded in `usage_transactions` (kind `voice`, cost 0, so it doesn't count toward the $10 AI budget). Each request is limited to 600 characters. Needs migration 0006 for database-backed counting; without it the cap is kept in server memory only.
+  - Check actual credit use on the ElevenLabs usage page after the first week.
 - **Video avatars** (Phase 7): per minute; typically the most expensive part.
 - **Payments** (Phase 5): per-transaction fees only.
 

@@ -1,39 +1,9 @@
 "use client";
 
-import { createBrowserPreviewer, getVoicePreset, type VoicePreviewer } from "@samiam/voice-engine";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useAiVoicePreview } from "@/components/chat/use-voice";
 
-/** Browser-speech voice preview behind the VoicePreviewer interface (swappable for ElevenLabs samples later). */
-export function useVoicePreview() {
-  const previewer = useRef<VoicePreviewer | null>(null);
-  const [available, setAvailable] = useState(false);
-  const [playing, setPlaying] = useState<string | null>(null);
-
-  useEffect(() => {
-    const p = createBrowserPreviewer(window);
-    previewer.current = p;
-    setAvailable(p.isAvailable());
-    return () => p.stop();
-  }, []);
-
-  const play = useCallback(async (presetId: string, text: string) => {
-    const p = previewer.current;
-    if (!p) return;
-    if (playing === presetId) {
-      p.stop();
-      setPlaying(null);
-      return;
-    }
-    setPlaying(presetId);
-    try {
-      await p.preview(getVoicePreset(presetId), text);
-    } finally {
-      setPlaying((cur) => (cur === presetId ? null : cur));
-    }
-  }, [playing]);
-
-  return { available, playing, play };
-}
+/** Voice preview: ElevenLabs through /api/tts when configured, otherwise the browser's built-in speech. */
+export const useVoicePreview = useAiVoicePreview;
 
 export const previewLine = (name: string) =>
   "Hi, I'm " + (name.trim() || "your new character") + ". I'm an AI character, and it's nice to meet you.";

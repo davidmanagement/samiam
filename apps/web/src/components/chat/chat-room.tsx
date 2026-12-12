@@ -342,6 +342,7 @@ export function ChatRoom({ conversationId, character, initialMessages, used, cap
             />
             Read replies aloud
           </label>
+          <span data-testid="ai-voice-note">AI-generated voice</span>
         </div>
         {(mic.supported === false || speech.available === false) && (
           <p className="mt-1 px-2 text-xs text-muted" data-testid="voice-unsupported">

@@ -61,7 +61,11 @@ interface StoredMemory extends MemoryItem {
   ownerId: string;
 }
 
-interface StoredUsage extends UsageRecordInput {
+interface StoredUsage extends Omit<UsageRecordInput, "conversationId" | "kind"> {
+  kind: UsageRecordInput["kind"] | "voice";
+  conversationId: string;
+  /** Text-to-speech characters, for kind "voice" rows. */
+  chars?: number;
   id: string;
   ownerId: string;
   createdAt: string;
@@ -479,6 +483,31 @@ export function createLocalBackend(file: string): Backend {
       async countChatUsageSince(ctx, since) {
         const iso = since.toISOString();
         return store.run((db) => db.usage.filter((u) => u.ownerId === ctx.user.id && u.kind === "chat" && u.createdAt >= iso).length, false);
+      },
+
+      async reserveTtsChars(ctx, chars, cap) {
+        const dayStart = new Date().toISOString().slice(0, 10);
+        return store.run((db) => {
+          const used = db.usage
+            .filter((u) => u.ownerId === ctx.user.id && u.kind === "voice" && u.createdAt.slice(0, 10) === dayStart)
+            .reduce((sum, u) => sum + (u.chars ?? 0), 0);
+          if (used + chars > cap) return "cap" as const;
+          db.usage.push({
+            kind: "voice",
+            conversationId: "",
+            messageId: null,
+            provider: "elevenlabs",
+            model: "eleven_flash_v2_5",
+            inputTokens: 0,
+            outputTokens: 0,
+            costMicros: 0,
+            chars,
+            id: randomUUID(),
+            ownerId: ctx.user.id,
+            createdAt: new Date().toISOString(),
+          });
+          return "ok" as const;
+        }, true);
       },
 
       async monthlyAiSpendUsd(_ctx, since) {

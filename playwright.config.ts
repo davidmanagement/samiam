@@ -31,6 +31,8 @@ export default defineConfig({
       OPENAI_API_KEY: "",
       GEMINI_API_KEY: "",
       SAMIAM_DAILY_MESSAGE_CAP: "50",
+      // Never call ElevenLabs from tests.
+      ELEVENLABS_API_KEY: "",
     },
   },
 });

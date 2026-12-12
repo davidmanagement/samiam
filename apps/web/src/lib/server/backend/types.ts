@@ -79,6 +79,11 @@ export interface DataAdapter {
    * Returns only the aggregate; throws if it can't be computed.
    */
   monthlyAiSpendUsd(ctx: AuthedContext, since: Date): Promise<number>;
+  /**
+   * Reserves `chars` text-to-speech characters against this user's daily cap (UTC day).
+   * "cap" = the reservation would exceed the cap; "unavailable" = usage can't be recorded (e.g. migration 0006 not run).
+   */
+  reserveTtsChars(ctx: AuthedContext, chars: number, cap: number): Promise<"ok" | "cap" | "unavailable">;
 }
 
 export interface ProfilePatch {

@@ -11,7 +11,7 @@ Everything below uses free tiers. Nothing here requires a credit card.
 
 1. Go to https://supabase.com and **Start your project** → sign in with GitHub (`davidmanagement`).
 2. **New project**: name `samiam`, choose a region near your users (e.g. East US), set a strong database password and save it in your password manager (do not share it in chat). Plan: **Free**.
-3. When it's ready, open **SQL Editor** → **New query**, paste the contents of `database/migrations/0001_initial_schema.sql`, and click **Run**. It should finish with "Success. No rows returned". Then do the same for `database/migrations/0002_character_wizard.sql`, `database/migrations/0003_chat_memory_usage.sql`, `database/migrations/0004_api_grants.sql` and `database/migrations/0005_monthly_budget.sql` (run them in order: 0001 to 0005). 0004 adds explicit table grants, which projects created with automatic API grants off need. 0005 adds `monthly_ai_spend_usd()`, which the monthly AI budget cap uses; without it, real AI replies pause.
+3. When it's ready, open **SQL Editor** → **New query**, paste the contents of `database/migrations/0001_initial_schema.sql`, and click **Run**. It should finish with "Success. No rows returned". Then do the same for `database/migrations/0002_character_wizard.sql`, `database/migrations/0003_chat_memory_usage.sql`, `database/migrations/0004_api_grants.sql`, `database/migrations/0005_monthly_budget.sql` and `database/migrations/0006_tts_usage.sql` (run them in order: 0001 to 0006). 0004 adds explicit table grants, which projects created with automatic API grants off need. 0005 adds `monthly_ai_spend_usd()`, which the monthly AI budget cap uses; without it, real AI replies pause. 0006 adds `reserve_tts_chars()`, which records ElevenLabs read-aloud usage for the per-user daily voice cap; without it, the voice still works but the cap is only kept in server memory (best effort).
 4. **Authentication → Sign In / Providers → Email**: keep Email enabled. For the private beta you may leave **Confirm email** on (the app shows "Check your email to confirm"), or turn it off for faster testing.
 5. **Authentication → URL Configuration**: set **Site URL** to your Vercel URL from step 2 (you can come back to this).
 6. **Project Settings → API**: copy the **Project URL** and the **anon public** key. Never use the `service_role` key in the web app.
@@ -77,3 +77,22 @@ Until a key is set, chat uses the free built-in stand-in and the chat page says 
 Keys are read only on the server. Never put a key in a `NEXT_PUBLIC_` variable, in the repo, or in chat. To turn real AI off again, set `AI_PROVIDER=standin` and redeploy.
 
 For local testing with a key, put it in `apps/web/.env.local` (git-ignored), not in `.env.example`.
+
+## 7. Turn on the ElevenLabs voice (optional)
+
+Without an ElevenLabs key, read-aloud and the character-page voice preview use the browser's built-in speech. With a key, the server speaks replies with ElevenLabs (model `eleven_flash_v2_5`) through `POST /api/tts`; if ElevenLabs is unconfigured, errors, or the user hits the daily cap, the browser silently falls back to its own speech.
+
+1. In ElevenLabs, create a **restricted** API key with only the Text to Speech permission, and set a **monthly credit limit** on the key. The key's credit limit is the hard cap on ElevenLabs usage.
+2. In Vercel → Project → **Settings → Environment Variables** (Production and Preview), add:
+
+| Name | Value |
+| --- | --- |
+| `ELEVENLABS_API_KEY` | the restricted ElevenLabs API key (server only) |
+| `ELEVENLABS_VOICE_ID` | optional; defaults to `IvBUqsKQhksA0kTIJtVp` (the founder's own authorized "David" voice) |
+| `SAMIAM_TTS_DAILY_CHARS_PER_USER` | optional; per-user daily text-to-speech character cap, default 3000 (0 turns the server voice off) |
+
+3. Run migration `database/migrations/0006_tts_usage.sql` in Supabase so the daily cap is enforced in the database.
+4. **Redeploy**, log in, and press **Listen** on a reply.
+
+The key is only read on the server and is never sent to the browser. Never put it in a `NEXT_PUBLIC_` variable, the repo, or chat.
+

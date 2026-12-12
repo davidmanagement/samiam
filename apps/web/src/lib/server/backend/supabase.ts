@@ -416,6 +416,15 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
         if (typeof n !== "number" || !Number.isFinite(n)) throw new Error("Could not check the monthly AI budget.");
         return n;
       },
+
+      async reserveTtsChars(ctx, chars, cap) {
+        // Atomic check-and-record in the database (migration 0006).
+        const { data, error } = await client(ctx.tokens.accessToken).rpc("reserve_tts_chars", { p_chars: chars, p_cap: cap });
+        if (error) return "unavailable";
+        const n = typeof data === "string" ? Number(data) : data;
+        if (typeof n !== "number" || !Number.isFinite(n)) return "unavailable";
+        return n < 0 ? "cap" : "ok";
+      },
     },
   };
 }
