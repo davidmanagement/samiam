@@ -20,7 +20,7 @@ import { gotrue } from "../security/gotrue";
 import { jwtAal } from "../security/jwt";
 import { titleFrom, validateMessageCap } from "./common";
 import { appearanceFromRow, characterFromRow, summaryFromRow, toSavePayload, type AppearanceRow, type CharacterRow } from "./mapping";
-import type { AuthedContext, Backend, MfaFactor, SignOutScope } from "./types";
+import type { AuthedContext, Backend, MfaFactor, PassAdmin, SignOutScope } from "./types";
 
 interface ProfileRow {
   display_name: string | null;
@@ -545,6 +545,7 @@ export function createSupabaseBackend(url: string, anonKey: string, serviceRoleK
           .from("subscriptions")
           .select("plan, status, customer_ref, current_period_end")
           .eq("user_id", ctx.user.id)
+          .neq("provider", "gumroad")
           .order("updated_at", { ascending: false })
           .limit(1)
           .maybeSingle<{ plan: string; status: SubscriptionRecord["status"]; customer_ref: string | null; current_period_end: string | null }>();
@@ -581,5 +582,49 @@ export function createSupabaseBackend(url: string, anonKey: string, serviceRoleK
           },
         }
       : null,
+    passes: serviceRoleKey ? supabasePasses(url, serviceRoleKey) : null,
+  };
+}
+
+/** Founding Member Pass storage (migration 0009). Uses the service role key; nothing here is reachable by app users. */
+function supabasePasses(url: string, serviceRoleKey: string): PassAdmin {
+  const admin = () => createClient(url, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+  return {
+    async claim({ userId, keyHash, licenseKey, expiresAt }) {
+      const { data, error } = await admin().rpc("claim_founder_pass", { p_user: userId, p_key_hash: keyHash, p_license_key: licenseKey, p_expires: expiresAt });
+      if (error) return "error";
+      return data === "ok" || data === "already-yours" || data === "taken" || data === "has-active" || data === "revoked" ? data : "error";
+    },
+    async summary(userId) {
+      const { data, error } = await admin()
+        .from("pass_redemptions")
+        .select("expires_at, revoked_at")
+        .eq("user_id", userId)
+        .order("expires_at", { ascending: false })
+        .limit(1)
+        .maybeSingle<{ expires_at: string; revoked_at: string | null }>();
+      if (error || !data) return null;
+      const status = data.revoked_at ? "revoked" : Date.parse(data.expires_at) > Date.now() ? "active" : "expired";
+      return { status, expiresAt: data.expires_at };
+    },
+    async due(userId, staleBeforeIso) {
+      const { data, error } = await admin()
+        .from("pass_redemptions")
+        .select("key_hash, license_key")
+        .eq("user_id", userId)
+        .is("revoked_at", null)
+        .gt("expires_at", new Date().toISOString())
+        .lt("verified_at", staleBeforeIso)
+        .limit(1)
+        .maybeSingle<{ key_hash: string; license_key: string }>();
+      if (error || !data) return null;
+      return { keyHash: data.key_hash, licenseKey: data.license_key };
+    },
+    async touch(keyHash) {
+      await admin().from("pass_redemptions").update({ verified_at: new Date().toISOString() }).eq("key_hash", keyHash);
+    },
+    async revoke(keyHash) {
+      await admin().rpc("revoke_founder_pass", { p_key_hash: keyHash });
+    },
   };
 }

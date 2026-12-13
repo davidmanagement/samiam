@@ -1,5 +1,6 @@
 "use client";
 
+import { AI_REMINDER_TEXT, aiReminderDue } from "@samiam/character-engine";
 import { AI_DISCLOSURE_TEXT, MAX_CHAT_MESSAGE, type CharacterAppearance, type ChatMessageRecord } from "@samiam/shared";
 import { AiBadge } from "@samiam/ui";
 import Link from "next/link";
@@ -64,6 +65,24 @@ export function ChatRoom({ conversationId, character, initialMessages, used, cap
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const dictationBase = useRef("");
+  // "You're talking to an AI" reminder: shown when the chat opens and again at least every 3 hours (D-052).
+  const [reminderOpen, setReminderOpen] = useState(true);
+  const reminderShownAt = useRef(Date.now());
+  const showReminderIfDue = () => {
+    if (aiReminderDue(reminderShownAt.current, Date.now())) {
+      reminderShownAt.current = Date.now();
+      setReminderOpen(true);
+    }
+  };
+  useEffect(() => {
+    const timer = window.setInterval(showReminderIfDue, 60_000);
+    const onVisible = () => document.visibilityState === "visible" && showReminderIfDue();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, []);
 
   const speech = useReadAloud(character.voicePresetId, conversationId);
   const speechRef = useRef(speech);
@@ -82,6 +101,7 @@ export function ChatRoom({ conversationId, character, initialMessages, used, cap
   async function send(textOverride?: string) {
     const text = (textOverride ?? input).trim();
     if (!text || sending) return;
+    showReminderIfDue();
     setSending(true);
     setNotice(null);
     setRemembered([]);
@@ -173,6 +193,24 @@ export function ChatRoom({ conversationId, character, initialMessages, used, cap
           Memories
         </Link>
       </header>
+
+      {reminderOpen && (
+        <div
+          role="status"
+          data-testid="ai-reminder"
+          className="mt-3 flex items-start justify-between gap-3 rounded-2xl border border-line bg-accent-soft px-4 py-3 text-sm text-ink"
+        >
+          <p>
+            {AI_REMINDER_TEXT}{" "}
+            <Link href="/safety" className="font-medium underline underline-offset-2">
+              Safety
+            </Link>
+          </p>
+          <button type="button" onClick={() => setReminderOpen(false)} className="shrink-0 rounded-full border border-line bg-white px-3 py-1 text-xs font-medium hover:border-ink">
+            Got it
+          </button>
+        </div>
+      )}
 
       {standIn && (
         <p className="mt-3 rounded-2xl border border-dashed border-line bg-white/60 px-4 py-2.5 text-xs text-muted" data-testid="standin-banner">
@@ -352,6 +390,12 @@ export function ChatRoom({ conversationId, character, initialMessages, used, cap
           </label>
           <span data-testid="ai-voice-note">AI-generated voice</span>
         </div>
+        <p className="mt-1 px-2 text-xs text-muted" data-testid="minor-suitability">
+          AI companions may not be suitable for some minors. SamIAm is for adults 18 and over.{" "}
+          <Link href="/safety" className="underline underline-offset-2">
+            Safety
+          </Link>
+        </p>
         {(mic.supported === false || speech.available === false) && (
           <p className="mt-1 px-2 text-xs text-muted" data-testid="voice-unsupported">
             {mic.supported === false ? "Voice input isn't supported in this browser. You can still type. " : ""}

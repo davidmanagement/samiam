@@ -13,7 +13,7 @@ export function FounderPass({ href }: { href: string }) {
         the Free plan unless you choose to subscribe.
       </p>
       <ul className="mt-4 list-disc space-y-1 pl-5 text-sm text-muted">
-        <li>Everything in the {FOUNDER_PASS.planName} plan, as described above, starting when you redeem your license key.</li>
+        <li>Everything in the {FOUNDER_PASS.planName} plan, as described above, starting when you redeem the license key from your receipt in Settings.</li>
         <li>Full refund within {FOUNDER_PASS.refundDays} days, and a full refund for anyone if we haven&apos;t delivered your plan by the date on the checkout page.</li>
         <li>Only {FOUNDER_PASS.seats} passes will ever be sold. We won&apos;t invent a countdown or say &quot;only a few left&quot; unless it&apos;s true.</li>
         <li>SamIAm is an early product built by a very small team. Characters are AI and can be wrong.</li>

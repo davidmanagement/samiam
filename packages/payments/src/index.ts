@@ -3,6 +3,7 @@ import type { PlanId } from "./plans";
 
 export * from "./plans";
 export * from "./stripe";
+export * from "./founder";
 
 export interface CheckoutInput {
   userId: string;

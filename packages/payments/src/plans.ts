@@ -94,12 +94,17 @@ export const ENTITLED_STATUSES: readonly SubscriptionStatus[] = ["active", "tria
 
 /**
  * The plan a user is entitled to from their subscription rows: the best plan among entitled subscriptions,
- * otherwise Free. Mirrors public.current_plan() (migration 0007).
+ * otherwise Free. Mirrors public.current_plan() (migrations 0007 and 0009): a Founding Pass row
+ * (providerRef "gumroad:...") counts only until its current_period_end.
  */
-export function effectivePlanId(subs: Pick<SubscriptionRecord, "plan" | "status">[]): PlanId {
+export function effectivePlanId(
+  subs: (Pick<SubscriptionRecord, "plan" | "status"> & Partial<Pick<SubscriptionRecord, "providerRef" | "currentPeriodEnd">>)[],
+  now: Date = new Date(),
+): PlanId {
   let best: PlanId = "free";
   for (const s of subs) {
     if (!ENTITLED_STATUSES.includes(s.status)) continue;
+    if (s.providerRef?.startsWith("gumroad:") && !(s.currentPeriodEnd && new Date(s.currentPeriodEnd).getTime() > now.getTime())) continue;
     if (s.plan === "pro") return "pro";
     if (s.plan === "plus") best = "plus";
   }

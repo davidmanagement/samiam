@@ -5,7 +5,9 @@ import { requireContext } from "@/lib/server/session";
 import { formatPrice } from "@samiam/payments";
 import { PlanCards } from "@/components/plan-cards";
 import { globalDailyCap, startOfUtcDay } from "@/lib/server/ai";
-import { paymentsEnabled, planFor } from "@/lib/server/plan";
+import { dateLabel } from "@/lib/server/pass";
+import { passesEnabled, paymentsEnabled, planFor } from "@/lib/server/plan";
+import { PassForm } from "./pass-form";
 import { LimitForm } from "./limit-form";
 import { SecuritySection } from "./security-section";
 import { ProfileForm } from "./profile-form";
@@ -31,6 +33,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const usedToday = await backend.data.countChatUsageSince(ctx, startOfUtcDay(new Date())).catch(() => 0);
   const planCap = Math.min(plan.limits.messagesPerDay, globalDailyCap());
   const paymentsOn = paymentsEnabled();
+  const passOn = passesEnabled();
+  const pass = passOn ? await backend.passes!.summary(user.id).catch(() => null) : null;
+  const passActive = pass?.status === "active";
+  const paidSubscription = Boolean(subscription && subscription.plan !== "free" && subscription.status !== "canceled");
   return (
     <div className="max-w-4xl space-y-8">
       <h1 className="font-display text-4xl">Settings</h1>
@@ -57,8 +63,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-[10rem_1fr]">
           <dt className="text-muted">Current plan</dt>
           <dd data-testid="current-plan">
-            {plan.name} ({formatPrice(plan.monthlyPriceCents)}
-            {plan.monthlyPriceCents ? " / month" : ""})
+            {plan.name} (
+            {passActive && !paidSubscription ? "Founding Member Pass" : formatPrice(plan.monthlyPriceCents) + (plan.monthlyPriceCents ? " / month" : "")})
           </dd>
           {subscription && subscription.plan !== "free" && (
             <>
@@ -84,6 +90,23 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               Manage billing
             </button>
           </form>
+        )}
+        {passOn && (
+          <div id="pass" className="mt-6 rounded-2xl border border-line bg-paper p-5" data-testid="pass-section">
+            <h3 className="font-medium">Founding Member Pass</h3>
+            {passActive && pass ? (
+              <p className="mt-2 text-sm" data-testid="pass-active">
+                Active: Plus until {dateLabel(pass.expiresAt)}. It doesn&apos;t renew by itself; after that date you return to the Free plan unless you subscribe.
+              </p>
+            ) : (
+              <>
+                {pass?.status === "expired" && <p className="mt-2 text-sm text-muted">Your Founding Member Pass ended on {dateLabel(pass.expiresAt)}.</p>}
+                {pass?.status === "revoked" && <p className="mt-2 text-sm text-muted">Your Founding Member Pass was ended because the purchase was refunded or disputed.</p>}
+                <p className="mb-4 mt-2 text-sm text-muted">Bought a pass? Paste the license key from your Gumroad receipt to start your 12 months of Plus.</p>
+                <PassForm />
+              </>
+            )}
+          </div>
         )}
         <div className="mt-8">
           <PlanCards current={plan.id} signedIn paymentsOn={paymentsOn} />

@@ -4,7 +4,7 @@ import { resolveBackendMode } from "./mode";
 import { createSupabaseBackend } from "./supabase";
 import type { Backend } from "./types";
 
-export type { AuthedContext, Backend, BackendMode, BillingAdmin, SessionTokens, SubscriptionSummary } from "./types";
+export type { AuthedContext, Backend, BackendMode, BillingAdmin, PassAdmin, PassSummary, SessionTokens, SubscriptionSummary } from "./types";
 
 let backend: Backend | undefined;
 

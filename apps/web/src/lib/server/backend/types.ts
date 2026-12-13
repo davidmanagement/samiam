@@ -150,6 +150,27 @@ export interface BillingAdmin {
   saveSubscription(record: SubscriptionRecord): Promise<void>;
 }
 
+/** What Settings shows about a user's Founding Member Pass (D-051). */
+export interface PassSummary {
+  status: "active" | "expired" | "revoked";
+  /** ISO time the 12 months end. */
+  expiresAt: string;
+}
+
+export type PassClaimResult = "ok" | "already-yours" | "taken" | "has-active" | "revoked" | "error";
+
+/** Trusted server-side pass storage (service role). One key can belong to one account, once. */
+export interface PassAdmin {
+  claim(input: { userId: string; keyHash: string; licenseKey: string; expiresAt: string }): Promise<PassClaimResult>;
+  summary(userId: string): Promise<PassSummary | null>;
+  /** The user's live pass whose last Gumroad check is older than staleBeforeIso, or null. */
+  due(userId: string, staleBeforeIso: string): Promise<{ keyHash: string; licenseKey: string } | null>;
+  /** Records a successful re-check. */
+  touch(keyHash: string): Promise<void>;
+  /** Ends the entitlement (refund, dispute or chargeback). */
+  revoke(keyHash: string): Promise<void>;
+}
+
 export interface ProfilePatch {
   displayName?: string;
   /** null = use the app default. */
@@ -165,6 +186,8 @@ export interface Backend {
   data: DataAdapter;
   /** null when the server has no privileged credentials (Supabase: SUPABASE_SERVICE_ROLE_KEY unset). */
   billing: BillingAdmin | null;
+  /** Founding Member Pass storage; null or absent when the server has no privileged credentials. */
+  passes?: PassAdmin | null;
   /** Cross-instance rate limiting; null when not available (migration 0008 + service role key). */
   rateLimit: DurableRateLimit | null;
 }

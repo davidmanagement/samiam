@@ -44,6 +44,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <Link href="/pricing" className="hover:text-ink">Plans</Link>
           <Link href="/terms" className="hover:text-ink">Terms</Link>
           <Link href="/privacy" className="hover:text-ink">Privacy</Link>
+          <Link href="/safety" className="hover:text-ink">Safety</Link>
           <Link href="/contact" className="hover:text-ink">Contact</Link>
         </nav>
       </footer>

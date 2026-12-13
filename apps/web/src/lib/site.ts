@@ -10,4 +10,4 @@ export const OPERATOR = process.env.NEXT_PUBLIC_LEGAL_OPERATOR?.trim() || "David
 /** Last-updated date shown on the Terms and Privacy pages. */
 export const LEGAL_UPDATED = "December 12, 2026";
 
-export const PUBLIC_PAGES = ["/", "/pricing", "/terms", "/privacy", "/contact", "/signup", "/login"] as const;
+export const PUBLIC_PAGES = ["/", "/pricing", "/terms", "/privacy", "/contact", "/signup", "/login", "/security", "/safety"] as const;

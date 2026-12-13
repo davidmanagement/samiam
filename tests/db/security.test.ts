@@ -19,7 +19,7 @@ async function asRole<T>(role: "authenticated" | "anon" | "service_role", userId
 const as = <T>(userId: string, fn: () => Promise<T>) => asRole("authenticated", userId, fn);
 
 /** Tables that are deliberately never readable by app users (service role only). */
-const SERVICE_ONLY = new Set(["rate_limits"]);
+const SERVICE_ONLY = new Set(["rate_limits", "pass_redemptions"]);
 
 describe("security: row-level security audit and migration 0008", () => {
   beforeAll(async () => {

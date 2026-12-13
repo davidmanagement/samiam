@@ -18,7 +18,7 @@ import {
   type MemoryItem,
   type UsageRecordInput,
 } from "@samiam/shared";
-import { effectivePlanId, type SubscriptionRecord } from "@samiam/payments";
+import { effectivePlanId, FOUNDER_PROVIDER_PREFIX, type SubscriptionRecord } from "@samiam/payments";
 import { usageRowCostMicros } from "../budget";
 import { generateTotpSecret, otpauthUri, verifyTotp } from "../security/totp";
 import { titleFrom, validateMessageCap } from "./common";
@@ -88,9 +88,19 @@ interface StoredSubscription extends SubscriptionRecord {
   updatedAt: string;
 }
 
+interface StoredPass {
+  keyHash: string;
+  userId: string;
+  licenseKey: string;
+  verifiedAt: string;
+  expiresAt: string;
+  revokedAt: string | null;
+}
+
 interface DbShape {
   version: 1;
   subscriptions?: StoredSubscription[];
+  passes?: StoredPass[];
   users: StoredUser[];
   sessions: StoredSession[];
   characters: StoredCharacter[];
@@ -449,6 +459,7 @@ export function createLocalBackend(file: string): Backend {
           db.memories = db.memories.filter((m) => m.ownerId !== id);
           db.usage = db.usage.filter((u) => u.ownerId !== id);
           db.subscriptions = (db.subscriptions ?? []).filter((x) => x.userId !== id);
+          db.passes = (db.passes ?? []).filter((x) => x.userId !== id);
           return ok(undefined);
         }, true);
       },
@@ -645,7 +656,7 @@ export function createLocalBackend(file: string): Backend {
       async getSubscription(ctx) {
         return store.run((db) => {
           const latest = (db.subscriptions ?? [])
-            .filter((x) => x.userId === ctx.user.id)
+            .filter((x) => x.userId === ctx.user.id && !x.providerRef.startsWith(FOUNDER_PROVIDER_PREFIX))
             .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
           return latest ? { plan: latest.plan, status: latest.status, customerRef: latest.customerRef, currentPeriodEnd: latest.currentPeriodEnd } : null;
         }, false);
@@ -679,6 +690,56 @@ export function createLocalBackend(file: string): Backend {
           const row = { ...record, updatedAt: new Date().toISOString() };
           if (i >= 0) subs[i] = row;
           else subs.push(row);
+        }, true);
+      },
+    },
+    passes: {
+      async claim({ userId, keyHash, licenseKey, expiresAt }) {
+        return store.run((db) => {
+          const passes = (db.passes ??= []);
+          const now = Date.now();
+          const existing = passes.find((p) => p.keyHash === keyHash);
+          if (existing) {
+            if (existing.userId !== userId) return "taken" as const;
+            return existing.revokedAt ? ("revoked" as const) : ("already-yours" as const);
+          }
+          if (passes.some((p) => p.userId === userId && !p.revokedAt && Date.parse(p.expiresAt) > now)) return "has-active" as const;
+          passes.push({ keyHash, userId, licenseKey, verifiedAt: new Date(now).toISOString(), expiresAt, revokedAt: null });
+          const subs = (db.subscriptions ??= []);
+          const ref = FOUNDER_PROVIDER_PREFIX + keyHash;
+          const row = { userId, plan: "plus" as const, status: "active" as const, providerRef: ref, customerRef: null, priceId: null, currentPeriodEnd: expiresAt, updatedAt: new Date(now).toISOString() };
+          const i = subs.findIndex((x) => x.providerRef === ref);
+          if (i >= 0) subs[i] = row;
+          else subs.push(row);
+          return "ok" as const;
+        }, true);
+      },
+      async summary(userId) {
+        return store.run((db) => {
+          const latest = (db.passes ?? []).filter((p) => p.userId === userId).sort((a, b) => b.expiresAt.localeCompare(a.expiresAt))[0];
+          if (!latest) return null;
+          const status = latest.revokedAt ? "revoked" : Date.parse(latest.expiresAt) > Date.now() ? "active" : "expired";
+          return { status, expiresAt: latest.expiresAt } as const;
+        }, false);
+      },
+      async due(userId, staleBeforeIso) {
+        return store.run((db) => {
+          const p = (db.passes ?? []).find((x) => x.userId === userId && !x.revokedAt && Date.parse(x.expiresAt) > Date.now() && x.verifiedAt < staleBeforeIso);
+          return p ? { keyHash: p.keyHash, licenseKey: p.licenseKey } : null;
+        }, false);
+      },
+      async touch(keyHash) {
+        await store.run((db) => {
+          const p = (db.passes ?? []).find((x) => x.keyHash === keyHash);
+          if (p) p.verifiedAt = new Date().toISOString();
+        }, true);
+      },
+      async revoke(keyHash) {
+        await store.run((db) => {
+          const p = (db.passes ?? []).find((x) => x.keyHash === keyHash);
+          if (p && !p.revokedAt) p.revokedAt = new Date().toISOString();
+          const s = (db.subscriptions ?? []).find((x) => x.providerRef === FOUNDER_PROVIDER_PREFIX + keyHash);
+          if (s) s.status = "canceled";
         }, true);
       },
     },

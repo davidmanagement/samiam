@@ -101,7 +101,7 @@ The key is only read on the server and is never sent to the browser. Never put i
 Plans are defined in `packages/payments/src/plans.ts` (D-037). Payments stay off (paid buttons say "Coming soon") until every variable below is set (D-038).
 
 1. Run `database/migrations/0007_plans_billing.sql` in the Supabase SQL editor (safe to run twice). It adds the plan functions and lets only the server's service role write subscriptions.
-2. In Supabase → Project Settings → API, copy the **service_role** key. In Vercel add `SUPABASE_SERVICE_ROLE_KEY` (server only; never `NEXT_PUBLIC_`). It is used only by the Stripe webhook.
+2. In Supabase → Project Settings → API, copy the **service_role** key. In Vercel add `SUPABASE_SERVICE_ROLE_KEY` (server only; never `NEXT_PUBLIC_`). It is used by the Stripe webhook, the shared rate limiter and Founding Member Pass redemption.
 3. In Stripe (test mode first): create a product "SamIAm Plus" with a recurring monthly price of $9.99 and "SamIAm Pro" at $24.99. Copy the two price IDs (`price_...`).
 4. Stripe → Settings → Billing → **Customer portal**: turn it on; allow cancel, update payment method, and switching between the two prices.
 5. Stripe → Developers → Webhooks → **Add endpoint** `https://<site>/api/stripe/webhook` with events `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`. Copy the signing secret (`whsec_...`).
@@ -120,3 +120,6 @@ Plans are defined in `packages/payments/src/plans.ts` (D-037). Payments stay off
 
 7. Redeploy. Buy Plus with Stripe's test card 4242 4242 4242 4242; Settings should show "Plus" within seconds. Cancel in Manage billing and confirm the plan returns to Free at period end.
 8. Going live repeats steps 3–6 with live-mode keys and prices.
+
+## Founding Member Pass (optional, D-051)
+Run `database/migrations/0009_founder_pass.sql`, then set `GUMROAD_FOUNDER_PRODUCT_ID` (server only, from the Gumroad product's license-key section) next to `SUPABASE_SERVICE_ROLE_KEY`. Settings then shows the redeem form. `NEXT_PUBLIC_FOUNDER_PASS_URL` separately controls the card on /pricing. Full steps: docs/launch/GUMROAD-FOUNDER-PASS.md.

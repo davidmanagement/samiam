@@ -36,6 +36,8 @@ export default defineConfig({
       SAMIAM_DAILY_MESSAGE_CAP: "50",
       // Never call ElevenLabs from tests.
       ELEVENLABS_API_KEY: "",
+      // Turns on the Settings pass-redemption form (a placeholder id; tests never contact Gumroad).
+      GUMROAD_FOUNDER_PRODUCT_ID: "E2EPRODUCT123",
     },
   },
 });
