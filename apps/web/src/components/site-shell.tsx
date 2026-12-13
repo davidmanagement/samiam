@@ -5,6 +5,7 @@ export const FOOTER_LINKS = [
   { href: "/pricing", label: "Pricing" },
   { href: "/terms", label: "Terms" },
   { href: "/privacy", label: "Privacy" },
+  { href: "/security", label: "Security" },
   { href: "/contact", label: "Contact" },
   { href: "https://davidmanagement.github.io/humility-code/", label: "The Humility Code" },
 ];

@@ -40,21 +40,22 @@ describe("local dev backend", () => {
     const user = await backend.auth.getUser(up.value.tokens);
     expect(user?.email).toBe("ada@example.com");
 
-    const dup = await backend.auth.signUp({ email: "ada@example.com", password: "another pw", displayName: "A" });
+    const dup = await backend.auth.signUp({ email: "ada@example.com", password: "another password!", displayName: "A" });
     expect(dup.ok).toBe(false);
 
     expect((await backend.auth.signIn("ada@example.com", "wrong password")).ok).toBe(false);
     const login = await backend.auth.signIn("ADA@example.com", "correct horse");
     expect(login.ok).toBe(true);
-    if (!login.ok) return;
+    if (!login.ok || login.value.status !== "signed-in") throw new Error("expected sign-in");
+    const loginTokens = login.value.tokens;
 
-    const ctx = { user: user!, tokens: login.value };
+    const ctx = { user: user!, tokens: loginTokens };
     expect(await backend.data.listCharacters(ctx)).toEqual([]);
     const upd = await backend.data.updateProfile(ctx, { displayName: "Ada L." });
     expect(upd.ok && upd.value.displayName).toBe("Ada L.");
 
-    await backend.auth.signOut(login.value);
-    expect(await backend.auth.getUser(login.value)).toBeNull();
+    await backend.auth.signOut(loginTokens);
+    expect(await backend.auth.getUser(loginTokens)).toBeNull();
   });
 
   it("never stores plaintext passwords or raw session tokens, and keeps the file private", () => {

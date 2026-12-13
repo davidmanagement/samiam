@@ -11,7 +11,7 @@ export const AI_DISCLOSURE_TEXT =
 export const MINIMUM_AGE = 18;
 
 export const DISPLAY_NAME_MAX = 60;
-export const PASSWORD_MIN = 8;
+export const PASSWORD_MIN = 12;
 export const PASSWORD_MAX = 128;
 
 /** Free-tier guard rail: keeps storage and (later) AI costs bounded. */

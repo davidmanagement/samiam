@@ -26,6 +26,9 @@ export default defineConfig({
       SAMIAM_BACKEND: "local",
       SAMIAM_LOCAL_DB_PATH: dbPath,
       SAMIAM_INSECURE_COOKIES: "true",
+      // No network calls to Have I Been Pwned from tests; IP-based rate limits relaxed so the suite's many sign-ups don't trip them.
+      SAMIAM_HIBP: "off",
+      SAMIAM_RATE_LIMIT_RELAX: "1000",
       // Always the free stand-in in tests: never call a paid API, even if a key is in the environment.
       AI_PROVIDER: "standin",
       OPENAI_API_KEY: "",

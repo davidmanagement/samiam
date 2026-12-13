@@ -16,9 +16,11 @@ import {
   type MemoryItem,
 } from "@samiam/shared";
 import { getPlan, isPlanId, type PlanId, type SubscriptionRecord } from "@samiam/payments";
+import { gotrue } from "../security/gotrue";
+import { jwtAal } from "../security/jwt";
 import { titleFrom, validateMessageCap } from "./common";
 import { appearanceFromRow, characterFromRow, summaryFromRow, toSavePayload, type AppearanceRow, type CharacterRow } from "./mapping";
-import type { AuthedContext, Backend } from "./types";
+import type { AuthedContext, Backend, MfaFactor, SignOutScope } from "./types";
 
 interface ProfileRow {
   display_name: string | null;
@@ -127,11 +129,19 @@ export function createSupabaseBackend(url: string, anonKey: string, serviceRoleK
 
   return {
     mode: "supabase",
+    rateLimit: serviceRoleKey
+      ? async (key, limit, windowSec) => {
+          const admin = createClient(url, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+          const { data, error } = await admin.rpc("rate_limit_hit", { p_key: key, p_limit: limit, p_window_seconds: windowSec });
+          if (error || typeof data !== "boolean") return null; // e.g. migration 0008 not run: fail open
+          return data;
+        }
+      : null,
     auth: {
       async signUp({ email, password, displayName }) {
         const normalized = normalizeEmail(email);
         if (!isValidEmail(normalized)) return err("Please enter a valid email address.");
-        const pwError = validatePassword(password);
+        const pwError = validatePassword(password, { email: normalized, displayName });
         if (pwError) return err(pwError);
         const nameError = validateDisplayName(displayName);
         if (nameError) return err(nameError);
@@ -140,7 +150,14 @@ export function createSupabaseBackend(url: string, anonKey: string, serviceRoleK
           password,
           options: { data: { display_name: displayName.trim(), age_confirmed: true } },
         });
-        if (error) return err(error.message);
+        if (error) {
+          // Never reveal whether an email is already registered: answer exactly as for a new sign-up.
+          if (error.code === "user_already_exists") return ok({ status: "confirm-email" as const });
+          if (error.code === "weak_password") return err("That password isn't strong enough. Try a longer one made of a few unrelated words.");
+          if (error.code === "over_email_send_rate_limit" || error.status === 429) return err("We're sending a lot of email right now. Please try again in a little while.");
+          if (error.code === "email_address_invalid") return err("Please enter a valid email address.");
+          return err("We couldn't create your account. Please check your details and try again.");
+        }
         if (!data.session) return ok({ status: "confirm-email" as const });
         return ok({
           status: "signed-in" as const,
@@ -151,12 +168,23 @@ export function createSupabaseBackend(url: string, anonKey: string, serviceRoleK
       async signIn(email, password) {
         const { data, error } = await client().auth.signInWithPassword({ email: normalizeEmail(email), password });
         if (error || !data.session) return err("Email or password is incorrect.");
-        return ok({ accessToken: data.session.access_token, refreshToken: data.session.refresh_token });
+        const tokens = { accessToken: data.session.access_token, refreshToken: data.session.refresh_token };
+        const factor = (data.user?.factors ?? []).find((f) => f.factor_type === "totp" && f.status === "verified");
+        if (factor && jwtAal(tokens.accessToken) !== "aal2") return ok({ status: "mfa-required" as const, tokens, factorId: factor.id });
+        return ok({ status: "signed-in" as const, tokens });
       },
 
-      async signOut(tokens) {
+      async verifyPassword(email, password) {
+        const { data, error } = await client().auth.signInWithPassword({ email: normalizeEmail(email), password });
+        if (error || !data.session) return false;
+        // The check created a throwaway session; end it right away so it can't pile up.
+        void gotrue(url, anonKey, "/logout?scope=local", { method: "POST", token: data.session.access_token }).catch(() => undefined);
+        return true;
+      },
+
+      async signOut(tokens, scope: SignOutScope = "local") {
         try {
-          await client().auth.admin.signOut(tokens.accessToken);
+          await gotrue(url, anonKey, "/logout?scope=" + scope, { method: "POST", token: tokens.accessToken });
         } catch {
           // Token may already be expired; cookies are cleared regardless.
         }
@@ -166,6 +194,9 @@ export function createSupabaseBackend(url: string, anonKey: string, serviceRoleK
         const { data, error } = await client().auth.getUser(tokens.accessToken);
         if (error || !data.user) return null;
         const user = data.user;
+        // Two-step login is enforced here, on every request: a first-factor-only session is not a session.
+        const hasMfa = (user.factors ?? []).some((f) => f.factor_type === "totp" && f.status === "verified");
+        if (hasMfa && jwtAal(tokens.accessToken) !== "aal2") return null;
         const { data: profile } = await client(tokens.accessToken)
           .from("profiles")
           .select("display_name, created_at, daily_message_cap")
@@ -179,6 +210,67 @@ export function createSupabaseBackend(url: string, anonKey: string, serviceRoleK
           createdAt: profile?.created_at ?? user.created_at,
           dailyMessageCap: profile?.daily_message_cap ?? null,
         };
+      },
+
+      async mfaFactors(tokens): Promise<MfaFactor[]> {
+        const res = await gotrue<{ factors?: { id: string; friendly_name?: string; factor_type: string; status: string }[] }>(url, anonKey, "/user", { token: tokens.accessToken });
+        if (!res.ok) return [];
+        return (res.json.factors ?? [])
+          .filter((f) => f.factor_type === "totp")
+          .map((f) => ({ id: f.id, friendlyName: f.friendly_name || "Authenticator app", verified: f.status === "verified" }));
+      },
+
+      async mfaEnroll(tokens) {
+        // Abandoned, never-verified attempts would block a new enrollment with the same name; remove them first.
+        const existing = await this.mfaFactors(tokens);
+        for (const f of existing.filter((x) => !x.verified)) {
+          await gotrue(url, anonKey, "/factors/" + encodeURIComponent(f.id), { method: "DELETE", token: tokens.accessToken }).catch(() => undefined);
+        }
+        const name = "Authenticator " + Math.random().toString(36).slice(2, 8);
+        const res = await gotrue<{ id?: string; totp?: { qr_code?: string; secret?: string; uri?: string } }>(url, anonKey, "/factors", {
+          token: tokens.accessToken,
+          body: { factor_type: "totp", friendly_name: name, issuer: "SamIAm" },
+        });
+        if (!res.ok || !res.json.id || !res.json.totp?.secret) return err("We couldn't start two-step setup. Please try again.");
+        return ok({ factorId: res.json.id, secret: res.json.totp.secret, uri: res.json.totp.uri ?? "", qrCode: res.json.totp.qr_code ?? null });
+      },
+
+      async mfaVerify(tokens, factorId, code) {
+        const bad = err("That code didn't work. Check the code in your app and try again.");
+        const clean = code.replace(/\s+/g, "");
+        if (!/^\d{6}$/.test(clean)) return bad;
+        const challenge = await gotrue<{ id?: string }>(url, anonKey, "/factors/" + encodeURIComponent(factorId) + "/challenge", { method: "POST", token: tokens.accessToken, body: {} });
+        if (!challenge.ok || !challenge.json.id) return bad;
+        const verified = await gotrue<{ access_token?: string; refresh_token?: string }>(url, anonKey, "/factors/" + encodeURIComponent(factorId) + "/verify", {
+          method: "POST",
+          token: tokens.accessToken,
+          body: { challenge_id: challenge.json.id, code: clean },
+        });
+        if (!verified.ok || !verified.json.access_token) return bad;
+        return ok({ accessToken: verified.json.access_token, refreshToken: verified.json.refresh_token });
+      },
+
+      async mfaUnenroll(tokens, factorId) {
+        const res = await gotrue(url, anonKey, "/factors/" + encodeURIComponent(factorId), { method: "DELETE", token: tokens.accessToken });
+        return res.ok ? ok(undefined) : err("We couldn't turn off two-step login. Please log in again and retry.");
+      },
+
+      async changePassword(tokens, newPassword) {
+        const res = await gotrue<{ error_code?: string }>(url, anonKey, "/user", { method: "PUT", token: tokens.accessToken, body: { password: newPassword } });
+        if (res.ok) return ok(undefined);
+        if (res.json.error_code === "same_password") return err("Your new password must be different from the old one.");
+        if (res.json.error_code === "weak_password") return err("That password isn't strong enough. Try a longer one made of a few unrelated words.");
+        return err("We couldn't change your password. Please log in again and retry.");
+      },
+
+      async requestPasswordReset(email, redirectTo) {
+        const normalized = normalizeEmail(email);
+        if (!isValidEmail(normalized)) return;
+        try {
+          await gotrue(url, anonKey, "/recover?redirect_to=" + encodeURIComponent(redirectTo), { method: "POST", body: { email: normalized } });
+        } catch {
+          // Same outcome either way: the caller always shows the same message.
+        }
       },
     },
     data: {
@@ -208,6 +300,17 @@ export function createSupabaseBackend(url: string, anonKey: string, serviceRoleK
           .select("id");
         if (error) return err("Could not delete the character. Please try again.");
         return data && data.length > 0 ? ok(undefined) : err("That character no longer exists.");
+      },
+
+      async deleteAccount(ctx) {
+        const { error } = await client(ctx.tokens.accessToken).rpc("delete_my_account");
+        if (!error) return ok(undefined);
+        if (serviceRoleKey) {
+          const admin = createClient(url, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+          const res = await admin.auth.admin.deleteUser(ctx.user.id);
+          if (!res.error) return ok(undefined);
+        }
+        return err("Account deletion isn't available right now. Please contact support and we'll delete it for you.");
       },
 
       async updateProfile(ctx, patch) {

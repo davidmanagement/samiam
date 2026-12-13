@@ -2,6 +2,8 @@ import { getBackend } from "@/lib/server/backend";
 import { getChatDeps } from "@/lib/server/ai";
 import { runChatTurn, type ChatEvent } from "@/lib/server/chat";
 import { getCurrentContext } from "@/lib/server/session";
+import { LIMITS } from "@/lib/server/security/guard";
+import { checkRateLimits } from "@/lib/server/security/ratelimit";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +25,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!sameOrigin(request)) return Response.json({ error: "Forbidden." }, { status: 403 });
   const ctx = await getCurrentContext();
   if (!ctx) return Response.json({ error: "Please log in again." }, { status: 401 });
+  const limited = await checkRateLimits(LIMITS.api(ctx.user.id), { durable: getBackend().rateLimit });
+  if (!limited.allowed) return Response.json({ error: "You're sending messages very quickly. Please wait a moment." }, { status: 429, headers: { "Retry-After": String(limited.retryAfterSec || 60) } });
   const { id } = await params;
   if (!ID_RE.test(id)) return Response.json({ error: "Not found." }, { status: 404 });
   let body: { content?: unknown };

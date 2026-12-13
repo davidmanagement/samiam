@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { STATIC_SECURITY_HEADERS } from "./src/lib/server/security/csp";
 
 const nextConfig: NextConfig = {
   transpilePackages: [
@@ -12,6 +13,14 @@ const nextConfig: NextConfig = {
     "@samiam/payments",
   ],
   poweredByHeader: false,
+  async headers() {
+    // The Content-Security-Policy is set per request in src/middleware.ts (it carries a nonce).
+    return [
+      { source: "/:path*", headers: STATIC_SECURITY_HEADERS },
+      { source: "/api/:path*", headers: [{ key: "Cache-Control", value: "no-store" }] },
+      { source: "/auth/:path*", headers: [{ key: "Cache-Control", value: "no-store" }] },
+    ];
+  },
 };
 
 export default nextConfig;

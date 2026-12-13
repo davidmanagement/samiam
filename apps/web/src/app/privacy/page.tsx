@@ -23,7 +23,7 @@ export default async function PrivacyPage() {
           <li><strong>What you create:</strong> your characters, conversations, and the memories characters keep about you.</li>
           <li><strong>Usage:</strong> counts of replies and voice characters, estimated AI costs, and timestamps, so we can apply plan limits and keep costs in check.</li>
           <li><strong>Billing:</strong> if you subscribe, Stripe processes your payment. We store your plan, subscription status and Stripe customer ID, never your full card number.</li>
-          <li><strong>Technical:</strong> essential cookies that keep you signed in, and standard server logs (such as IP address and browser type) kept by our hosting providers for security.</li>
+          <li><strong>Technical:</strong> essential cookies that keep you signed in, standard server logs (such as IP address and browser type) kept by our hosting providers for security, and one-way hashed counters that limit repeated sign-in attempts. We don&apos;t write your messages, passwords or sign-in tokens to our own logs. See our <a href="/security">Security page</a>.</li>
         </ul>
 
         <h2>How AI processing works</h2>
@@ -44,6 +44,7 @@ export default async function PrivacyPage() {
         <ul>
           <li>View and delete any memory a character keeps about you from that character&apos;s Memories page, or clear them all.</li>
           <li>Delete conversations and characters at any time.</li>
+          <li>Download a copy of all your data, or permanently delete your account, yourself under Settings, Security.</li>
           <li>Ask us for a copy of your data, to correct it, or to delete your account, through {CONTACT_EMAIL ? (
             <a href={"mailto:" + CONTACT_EMAIL}>{CONTACT_EMAIL}</a>
           ) : (

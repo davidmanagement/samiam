@@ -7,6 +7,7 @@ import { PlanCards } from "@/components/plan-cards";
 import { globalDailyCap, startOfUtcDay } from "@/lib/server/ai";
 import { paymentsEnabled, planFor } from "@/lib/server/plan";
 import { LimitForm } from "./limit-form";
+import { SecuritySection } from "./security-section";
 import { ProfileForm } from "./profile-form";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -113,6 +114,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         </form>
       </section>
 
+      <SecuritySection ctx={ctx} />
+
       <section className="rounded-3xl border border-line bg-white p-6 sm:p-8">
         <h2 className="text-lg font-medium">Privacy and safety</h2>
         <ul className="mt-4 list-disc space-y-2 pl-5 text-sm text-muted">
@@ -120,6 +123,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <li>You can view and delete anything a character remembers about you from its Memories page.</li>
           <li>Every character is labeled as AI and will say so if asked.</li>
           <li>Accounts are for adults 18 and over during early access.</li>
+          <li>You can download all your data or delete your account yourself under Security above.</li>
         </ul>
       </section>
     </div>

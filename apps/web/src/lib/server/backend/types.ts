@@ -29,12 +29,53 @@ export interface SignUpInput {
 
 export type SignUpOutcome = { status: "signed-in"; tokens: SessionTokens } | { status: "confirm-email" };
 
+/** "mfa-required": the password was right but the account has two-step login on; `tokens` are first-factor only and unusable until the code is verified. */
+export type SignInOutcome =
+  | { status: "signed-in"; tokens: SessionTokens }
+  | { status: "mfa-required"; tokens: SessionTokens; factorId: string };
+
+export type SignOutScope = "local" | "global" | "others";
+
+export interface MfaFactor {
+  id: string;
+  friendlyName: string;
+  verified: boolean;
+}
+
+export interface MfaEnrollment {
+  factorId: string;
+  /** Base32 setup key to type into an authenticator app. */
+  secret: string;
+  /** otpauth:// URI. */
+  uri: string;
+  /** SVG data URI of the QR code, when the backend provides one. */
+  qrCode: string | null;
+}
+
 /** Auth abstraction. Implemented by the local dev store and by Supabase Auth. */
 export interface AuthAdapter {
   signUp(input: SignUpInput): Promise<Result<SignUpOutcome>>;
-  signIn(email: string, password: string): Promise<Result<SessionTokens>>;
-  signOut(tokens: SessionTokens): Promise<void>;
+  signIn(email: string, password: string): Promise<Result<SignInOutcome>>;
+  /** Re-checks a password (re-authentication before sensitive actions). Never creates a session. */
+  verifyPassword(email: string, password: string): Promise<boolean>;
+  /** "local" ends this session only, "global" every session, "others" every session except this one. */
+  signOut(tokens: SessionTokens, scope?: SignOutScope): Promise<void>;
+  /** Returns null for unknown/expired sessions AND for first-factor-only sessions of accounts with two-step login on. */
   getUser(tokens: SessionTokens): Promise<AppUser | null>;
+
+  // Two-step login (TOTP authenticator app)
+  mfaFactors(tokens: SessionTokens): Promise<MfaFactor[]>;
+  /** Starts enrolling an authenticator app. Not active until mfaVerify succeeds with the first code. */
+  mfaEnroll(tokens: SessionTokens): Promise<Result<MfaEnrollment>>;
+  /** Checks a 6-digit code (login challenge or enrollment confirmation). Returns the fully authenticated session. */
+  mfaVerify(tokens: SessionTokens, factorId: string, code: string): Promise<Result<SessionTokens>>;
+  /** Turns off a factor. Needs a fully authenticated (second-factor) session. */
+  mfaUnenroll(tokens: SessionTokens, factorId: string): Promise<Result<void>>;
+
+  /** Sets a new password on an authenticated session (caller has already validated it and re-checked the old one). */
+  changePassword(tokens: SessionTokens, newPassword: string): Promise<Result<void>>;
+  /** Sends a reset email if the account exists. Always resolves the same way so callers can't probe for accounts. */
+  requestPasswordReset(email: string, redirectTo: string): Promise<void>;
 }
 
 export interface AuthedContext {
@@ -52,6 +93,8 @@ export interface DataAdapter {
   createCharacter(ctx: AuthedContext, input: CharacterInput): Promise<Result<Character>>;
   updateCharacter(ctx: AuthedContext, id: string, input: CharacterInput): Promise<Result<Character>>;
   deleteCharacter(ctx: AuthedContext, id: string): Promise<Result<void>>;
+  /** Permanently deletes the account and everything it owns. Needs migration 0008 on Supabase (or the service role key). */
+  deleteAccount(ctx: AuthedContext): Promise<Result<void>>;
   updateProfile(ctx: AuthedContext, patch: ProfilePatch): Promise<Result<AppUser>>;
 
   // Conversations and messages (Phase 3)
@@ -113,10 +156,15 @@ export interface ProfilePatch {
   dailyMessageCap?: number | null;
 }
 
+/** Shared rate-limit counter. true = allowed, false = over the limit, null = unavailable. */
+export type DurableRateLimit = (key: string, limit: number, windowSec: number) => Promise<boolean | null>;
+
 export interface Backend {
   mode: BackendMode;
   auth: AuthAdapter;
   data: DataAdapter;
   /** null when the server has no privileged credentials (Supabase: SUPABASE_SERVICE_ROLE_KEY unset). */
   billing: BillingAdmin | null;
+  /** Cross-instance rate limiting; null when not available (migration 0008 + service role key). */
+  rateLimit: DurableRateLimit | null;
 }

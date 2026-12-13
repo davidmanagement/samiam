@@ -20,8 +20,9 @@ import {
 } from "@samiam/shared";
 import { effectivePlanId, type SubscriptionRecord } from "@samiam/payments";
 import { usageRowCostMicros } from "../budget";
+import { generateTotpSecret, otpauthUri, verifyTotp } from "../security/totp";
 import { titleFrom, validateMessageCap } from "./common";
-import type { Backend, SessionTokens } from "./types";
+import type { Backend, SessionTokens, SignOutScope } from "./types";
 
 /**
  * Local development store: a single JSON file. Zero cost, zero setup.
@@ -36,12 +37,23 @@ interface StoredUser {
   salt: string;
   createdAt: string;
   dailyMessageCap?: number | null;
+  /** Authenticator-app factors (two-step login). */
+  factors?: StoredFactor[];
+}
+
+interface StoredFactor {
+  id: string;
+  name: string;
+  secret: string;
+  verified: boolean;
 }
 
 interface StoredSession {
   tokenHash: string;
   userId: string;
   expiresAt: string;
+  /** 2 once a second factor has been verified for this session (or the account has none). */
+  aal?: 1 | 2;
 }
 
 interface StoredCharacter extends Character {
@@ -192,27 +204,45 @@ function storeFor(file: string): Store {
 export function createLocalBackend(file: string): Backend {
   const store = storeFor(file);
 
-  const newSession = (db: DbShape, userId: string): SessionTokens => {
+  const newSession = (db: DbShape, userId: string, aal: 1 | 2 = 2): SessionTokens => {
     const token = randomBytes(32).toString("base64url");
     const now = Date.now();
     db.sessions = db.sessions.filter((s) => Date.parse(s.expiresAt) > now);
-    db.sessions.push({ tokenHash: hashToken(token), userId, expiresAt: new Date(now + SESSION_TTL_MS).toISOString() });
+    db.sessions.push({ tokenHash: hashToken(token), userId, aal, expiresAt: new Date(now + SESSION_TTL_MS).toISOString() });
     return { accessToken: token };
   };
 
-  const findUser = (db: DbShape, tokens: SessionTokens) => {
+  const findSession = (db: DbShape, tokens: SessionTokens) => {
     const h = hashToken(tokens.accessToken);
-    const session = db.sessions.find((s) => s.tokenHash === h && Date.parse(s.expiresAt) > Date.now());
-    return session ? db.users.find((u) => u.id === session.userId) : undefined;
+    return db.sessions.find((s) => s.tokenHash === h && Date.parse(s.expiresAt) > Date.now());
+  };
+
+  const verifiedFactors = (u: StoredUser) => (u.factors ?? []).filter((f) => f.verified);
+
+  /** A user with two-step login on only counts as signed in once the session has passed the second factor. */
+  const findUser = (db: DbShape, tokens: SessionTokens) => {
+    const session = findSession(db, tokens);
+    const user = session ? db.users.find((u) => u.id === session.userId) : undefined;
+    if (!user || !session) return undefined;
+    if (verifiedFactors(user).length > 0 && session.aal !== 2) return undefined;
+    return user;
+  };
+
+  const checkPassword = async (user: StoredUser | undefined, password: string): Promise<boolean> => {
+    // Always run scrypt so response time doesn't reveal whether the email exists.
+    const salt = user ? Buffer.from(user.salt, "hex") : randomBytes(16);
+    const hash = await scrypt(password, salt);
+    return Boolean(user) && timingSafeEqual(hash, Buffer.from((user as StoredUser).passwordHash, "hex"));
   };
 
   return {
     mode: "local",
+    rateLimit: null,
     auth: {
       async signUp({ email, password, displayName }) {
         const normalized = normalizeEmail(email);
         if (!isValidEmail(normalized)) return err("Please enter a valid email address.");
-        const pwError = validatePassword(password);
+        const pwError = validatePassword(password, { email: normalized, displayName });
         if (pwError) return err(pwError);
         const nameError = validateDisplayName(displayName);
         if (nameError) return err(nameError);
@@ -238,25 +268,101 @@ export function createLocalBackend(file: string): Backend {
       async signIn(email, password) {
         const normalized = normalizeEmail(email);
         const user = await store.run((db) => db.users.find((u) => u.email === normalized), false);
-        // Always run scrypt so response time doesn't reveal whether the email exists.
-        const salt = user ? Buffer.from(user.salt, "hex") : randomBytes(16);
-        const hash = await scrypt(password, salt);
-        if (!user || !timingSafeEqual(hash, Buffer.from(user.passwordHash, "hex"))) {
-          return err("Email or password is incorrect.");
+        if (!(await checkPassword(user, password)) || !user) return err("Email or password is incorrect.");
+        const factor = verifiedFactors(user)[0];
+        if (factor) {
+          const tokens = await store.run((db) => newSession(db, user.id, 1), true);
+          return ok({ status: "mfa-required" as const, tokens, factorId: factor.id });
         }
-        return ok(await store.run((db) => newSession(db, user.id), true));
+        return ok({ status: "signed-in" as const, tokens: await store.run((db) => newSession(db, user.id, 2), true) });
       },
 
-      async signOut(tokens) {
+      async verifyPassword(email, password) {
+        const normalized = normalizeEmail(email);
+        const user = await store.run((db) => db.users.find((u) => u.email === normalized), false);
+        return checkPassword(user, password);
+      },
+
+      async signOut(tokens, scope: SignOutScope = "local") {
         const h = hashToken(tokens.accessToken);
         await store.run((db) => {
-          db.sessions = db.sessions.filter((s) => s.tokenHash !== h);
+          const me = db.sessions.find((s) => s.tokenHash === h);
+          if (scope === "local" || !me) {
+            db.sessions = db.sessions.filter((s) => s.tokenHash !== h);
+          } else if (scope === "global") {
+            db.sessions = db.sessions.filter((s) => s.userId !== me.userId);
+          } else {
+            db.sessions = db.sessions.filter((s) => s.userId !== me.userId || s.tokenHash === h);
+          }
         }, true);
       },
 
       async getUser(tokens) {
         const user = await store.run((db) => findUser(db, tokens), false);
         return user ? toAppUser(user) : null;
+      },
+
+      async mfaFactors(tokens) {
+        return store.run((db) => {
+          const session = findSession(db, tokens);
+          const user = session ? db.users.find((u) => u.id === session.userId) : undefined;
+          return (user?.factors ?? []).map((f) => ({ id: f.id, friendlyName: f.name, verified: f.verified }));
+        }, false);
+      },
+
+      async mfaEnroll(tokens) {
+        return store.run((db) => {
+          const session = findSession(db, tokens);
+          const user = session ? db.users.find((u) => u.id === session.userId) : undefined;
+          if (!user || !session) return err("Please log in again.");
+          if (verifiedFactors(user).length > 0 && session.aal !== 2) return err("Please log in again.");
+          // Drop abandoned, never-verified attempts.
+          user.factors = (user.factors ?? []).filter((f) => f.verified);
+          const factor: StoredFactor = { id: randomUUID(), name: "Authenticator app", secret: generateTotpSecret(), verified: false };
+          user.factors.push(factor);
+          return ok({ factorId: factor.id, secret: factor.secret, uri: otpauthUri(factor.secret, user.email), qrCode: null });
+        }, true);
+      },
+
+      async mfaVerify(tokens, factorId, code) {
+        return store.run((db) => {
+          const session = findSession(db, tokens);
+          const user = session ? db.users.find((u) => u.id === session.userId) : undefined;
+          const factor = user?.factors?.find((f) => f.id === factorId);
+          if (!user || !session || !factor || !verifyTotp(factor.secret, code)) return err("That code didn't work. Check the code in your app and try again.");
+          factor.verified = true;
+          session.aal = 2;
+          return ok(tokens);
+        }, true);
+      },
+
+      async mfaUnenroll(tokens, factorId) {
+        return store.run((db) => {
+          const session = findSession(db, tokens);
+          const user = session ? db.users.find((u) => u.id === session.userId) : undefined;
+          if (!user || !session || session.aal !== 2) return err("Please log in again.");
+          user.factors = (user.factors ?? []).filter((f) => f.id !== factorId);
+          return ok(undefined);
+        }, true);
+      },
+
+      async changePassword(tokens, newPassword) {
+        const salt = randomBytes(16);
+        const hash = await scrypt(newPassword, salt);
+        return store.run((db) => {
+          const session = findSession(db, tokens);
+          const user = session ? db.users.find((u) => u.id === session.userId) : undefined;
+          if (!user || !session) return err("Please log in again.");
+          const pwError = validatePassword(newPassword, { email: user.email, displayName: user.displayName });
+          if (pwError) return err(pwError);
+          user.passwordHash = hash.toString("hex");
+          user.salt = salt.toString("hex");
+          return ok(undefined);
+        }, true);
+      },
+
+      async requestPasswordReset() {
+        // The local dev store has no email delivery.
       },
     },
     data: {
@@ -327,6 +433,22 @@ export function createLocalBackend(file: string): Backend {
           db.messages = db.messages.filter((m) => !gone.has(m.conversationId));
           db.memories = db.memories.filter((m) => !(m.characterId === id && m.ownerId === ctx.user.id));
           for (const u of db.usage) if (gone.has(u.conversationId)) u.conversationId = "";
+          return ok(undefined);
+        }, true);
+      },
+
+      async deleteAccount(ctx) {
+        return store.run((db) => {
+          const id = ctx.user.id;
+          const convs = new Set(db.conversations.filter((c) => c.ownerId === id).map((c) => c.id));
+          db.users = db.users.filter((u) => u.id !== id);
+          db.sessions = db.sessions.filter((x) => x.userId !== id);
+          db.characters = db.characters.filter((c) => c.ownerId !== id);
+          db.conversations = db.conversations.filter((c) => c.ownerId !== id);
+          db.messages = db.messages.filter((m) => !convs.has(m.conversationId));
+          db.memories = db.memories.filter((m) => m.ownerId !== id);
+          db.usage = db.usage.filter((u) => u.ownerId !== id);
+          db.subscriptions = (db.subscriptions ?? []).filter((x) => x.userId !== id);
           return ok(undefined);
         }, true);
       },

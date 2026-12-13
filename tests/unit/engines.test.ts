@@ -59,6 +59,7 @@ describe("voice, avatar, payments, shared", () => {
     expect(isValidEmail("a@b.co")).toBe(true);
     expect(isValidEmail("nope")).toBe(false);
     expect(validatePassword("short")).not.toBeNull();
-    expect(validatePassword("long enough")).toBeNull();
+    expect(validatePassword("long enough")).not.toBeNull(); // 11 characters: the minimum is 12
+    expect(validatePassword("long enough!")).toBeNull();
   });
 });
