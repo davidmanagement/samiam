@@ -114,6 +114,8 @@ Plans are defined in `packages/payments/src/plans.ts` (D-037). Payments stay off
 | `STRIPE_PRICE_PLUS` | Plus price ID |
 | `STRIPE_PRICE_PRO` | Pro price ID |
 | `NEXT_PUBLIC_SITE_URL` | optional; the public URL used for Stripe redirects and metadata (default https://samiam-gamma.vercel.app) |
+| `NEXT_PUBLIC_FOUNDER_PASS_URL` | optional; https link to the Founding Member Pass product. Empty hides the pass card on /pricing. Set only after the owner approves the listing and redemption ships (D-042) |
+| `OPENAI_BASE_URL` | optional; https OpenAI-compatible endpoint (D-043), e.g. a free tier. Empty = OpenAI itself |
 | `NEXT_PUBLIC_CONTACT_EMAIL` | optional; support address shown on Contact, Terms and Privacy |
 
 7. Redeploy. Buy Plus with Stripe's test card 4242 4242 4242 4242; Settings should show "Plus" within seconds. Cancel in Manage billing and confirm the plan returns to Free at period end.

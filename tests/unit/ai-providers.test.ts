@@ -8,6 +8,7 @@ import {
   estimateCostMicros,
   readSseData,
   isReasoningModel,
+  openAiBaseUrl,
   resolveProviderChoice,
   type ChatRequest,
   type FetchLike,
@@ -243,5 +244,26 @@ describe("stand-in provider", () => {
   it("answers crisis and under-18 flags with care", async () => {
     expect((await ask("hi", sys + "\nSAFETY NOTE: The user may be in crisis.")).content).toMatch(/988/);
     expect((await ask("hi", sys + "\nSAFETY NOTE: The user may be under 18.")).content).toMatch(/only for adults/);
+  });
+});
+
+describe("OPENAI_BASE_URL (D-043)", () => {
+  it("accepts only a plain https URL and trims a trailing slash", () => {
+    expect(openAiBaseUrl(undefined)).toBeUndefined();
+    expect(openAiBaseUrl("")).toBeUndefined();
+    expect(openAiBaseUrl("http://example.com/v1")).toBeUndefined();
+    expect(openAiBaseUrl("https://user:pw@example.com/v1")).toBeUndefined();
+    expect(openAiBaseUrl("nonsense")).toBeUndefined();
+    expect(openAiBaseUrl(" https://api.groq.com/openai/v1/ ")).toBe("https://api.groq.com/openai/v1");
+  });
+  it("sends requests to the configured endpoint", async () => {
+    let seen = "";
+    const fetchImpl: FetchLike = async (input) => {
+      seen = String(input);
+      return streamResponse(['data: {"choices":[{"delta":{"content":"hi"}}]}\n\n', "data: [DONE]\n\n"]);
+    };
+    const p = createChatProviderFromEnv({ OPENAI_API_KEY: FAKE_KEY, OPENAI_BASE_URL: "https://api.groq.com/openai/v1" }, { fetch: fetchImpl });
+    await collectStream(p, { messages: [{ role: "user", content: "hello" }], system: "s" } as unknown as ChatRequest).catch(() => undefined);
+    expect(seen).toBe("https://api.groq.com/openai/v1/chat/completions");
   });
 });

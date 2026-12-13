@@ -36,8 +36,8 @@ const principles = [
 ];
 
 const audiences = [
-  { title: "People", body: "Companions, practice partners, story characters and tutors you design yourself.", tag: "First" },
-  { title: "Creators", body: "Publish characters, set your price and earn from the people who talk to them.", tag: "Later" },
+  { title: "People", body: "Story characters, practice partners for interviews, languages and hard conversations, and tutors you design yourself.", tag: "First" },
+  { title: "Creators", body: "Make an AI version of yourself, with your own documented consent for face and voice, and let your audience talk to it. Paid creator tools are planned.", tag: "Later" },
   { title: "Businesses", body: "Branded AI representatives for support, sales, training and demos, clearly labeled as AI.", tag: "Later" },
 ];
 

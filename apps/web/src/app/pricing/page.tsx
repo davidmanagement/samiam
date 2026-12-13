@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { PlanCards } from "@/components/plan-cards";
+import { FounderPass } from "@/components/founder-pass";
 import { SiteShell } from "@/components/site-shell";
+import { founderPassUrl } from "@/lib/founder";
 import { getCurrentContext } from "@/lib/server/session";
 import { paymentsEnabled, planFor } from "@/lib/server/plan";
 
@@ -15,6 +17,7 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
   const ctx = await getCurrentContext();
   const current = ctx ? (await planFor(ctx)).id : null;
   const paymentsOn = paymentsEnabled();
+  const founderUrl = founderPassUrl(process.env);
   return (
     <SiteShell signedIn={Boolean(ctx)}>
       <div className="mx-auto max-w-3xl text-center">
@@ -39,6 +42,7 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
       <div className="mt-10">
         <PlanCards current={current} signedIn={Boolean(ctx)} paymentsOn={paymentsOn} />
       </div>
+      {founderUrl && <FounderPass href={founderUrl} />}
       <div className="mx-auto mt-14 max-w-3xl space-y-6 text-sm text-muted">
         <div>
           <h2 className="text-base font-medium text-ink">What counts as a reply?</h2>

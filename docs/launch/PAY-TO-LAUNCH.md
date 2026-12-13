@@ -30,3 +30,10 @@ Everything else is built and live. These are the only steps left, in order. Each
 
 - No Stripe monthly fee, no setup fee.
 - No Gemini prepay (OpenAI is the default; Gemini remains available as a backup provider).
+
+## Cash-flow rule and \$0 alternatives (D-042 to D-044, Dec 12, 2026)
+
+The owner has no spare funds right now. Recommended order, from docs/launch/REVENUE-PATHS.md:
+1. Don't pay anything until money in hand covers about three months of the fixed costs above.
+2. Sources of that money or cost cover, all \$0 to try: the Founding Member Pass (needs redemption built first), the ElevenLabs Startup Grant, Microsoft for Startups Azure credits, and a free no-training AI endpoint via `OPENAI_BASE_URL` for the beta.
+3. Stripe activation is free and can be done any time D has ten minutes.

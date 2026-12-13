@@ -21,6 +21,22 @@ export function resolveProviderChoice(env: Env): ProviderChoice {
   return "standin";
 }
 
+/**
+ * Optional OpenAI-compatible endpoint (D-043), e.g. https://api.groq.com/openai/v1. Only a plain https URL is used;
+ * anything else is ignored so a typo can't send chats to an unexpected place. Empty = OpenAI itself.
+ */
+export function openAiBaseUrl(raw: string | undefined): string | undefined {
+  const value = (raw ?? "").trim();
+  if (!value) return undefined;
+  try {
+    const u = new URL(value);
+    if (u.protocol !== "https:" || u.username || u.password) return undefined;
+    return u.toString().replace(/\/$/, "");
+  } catch {
+    return undefined;
+  }
+}
+
 export function createChatProviderFromEnv(env: Env, options: { fetch?: FetchLike; standInDelayMs?: number } = {}): ChatModelProvider {
   const choice = resolveProviderChoice(env);
   if (choice === "openai") {
@@ -29,6 +45,7 @@ export function createChatProviderFromEnv(env: Env, options: { fetch?: FetchLike
     return new OpenAIChatProvider({
       apiKey: env.OPENAI_API_KEY,
       model,
+      baseUrl: openAiBaseUrl(env.OPENAI_BASE_URL),
       fetch: options.fetch,
       pricing: pricingFor(model, KNOWN_PRICING[OPENAI_DEFAULT_MODEL], env),
       reasoningEffort: env.OPENAI_REASONING_EFFORT,
