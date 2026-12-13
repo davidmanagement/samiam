@@ -302,3 +302,26 @@ DuckDuckGo desktop blocks even muted autoplay and scripted play(), so the "Play 
 
 ## D-054 — Env vars and migrations added (2026-12-12)
 - Migration `database/migrations/0009_founder_pass.sql` (idempotent). New server-only env `GUMROAD_FOUNDER_PRODUCT_ID`. Nothing is required for the app to run without them: the Settings form simply doesn't appear.
+
+## D-055 — SamIAm installable as a web app (PWA), privacy-limited service worker (2026-12-12)
+- **What:** D asked for an app; a native app isn't available on the current plan and the stores cost money, so SamIAm is now a progressive web app (PWA): people add it to their home screen and it opens full-screen with its own icon. $0.
+- **Manifest:** `apps/web/src/app/manifest.ts` serves `/manifest.webmanifest` (name and short name SamIAm, standalone, start_url and scope `/`, theme and background `#f6f3ee` paper). Icons 192, 512, maskable 512 and Apple touch 180 in `apps/web/public/icons/`, drawn from the wordmark (Fraunces, ink `#16141a`, italic accent `I` `#5b3df5`) on paper. The old favicon is still the default triangle; not changed here.
+- **iOS:** apple-touch-icon link plus Apple web app meta tags (title SamIAm, default status bar).
+- **Service worker (`/sw.js`):** caches only public static files (`/_next/static/`, `/icons/`, favicon, `/offline.html`). Pages are always fetched from the network and never stored; if the network fails, a navigation gets the static offline page. API, auth, RSC/data requests, media and other origins are never touched. New versions install, take over and delete old `samiam-` caches; `/sw.js` is served `no-cache`.
+- **Headers:** unchanged. The CSP already allows `worker-src 'self'` and `manifest-src 'self'`; registration is done by the app's own nonced script. HSTS and Permissions-Policy untouched.
+- **Install hint:** small dismissible card. Chrome/Android: appears on `beforeinstallprompt` with an Install button. iOS Safari: "tap Share, then Add to Home Screen". Hidden when already installed; "Not now" is remembered in that browser's localStorage (a flag only).
+
+## D-056 — Support email is Hoss906@proton.me (2026-12-12)
+- **Decision (D):** support address Hoss906@proton.me. It is now the default in `apps/web/src/lib/site.ts`, so /contact, /terms, /privacy, /security and /safety show it without any Vercel setting (`NEXT_PUBLIC_CONTACT_EMAIL` still overrides it). Added to the Gumroad receipt text in docs/launch/GUMROAD-FOUNDER-PASS.md. The footer links to the Contact page and has no separate support link, so it is unchanged.
+
+## D-057 — Founding Member Pass redemption opens by January 31, 2027 (2026-12-12)
+- **Decision (D):** redemption opens by January 31, 2027; if it isn't open by then, every buyer gets a full refund. Stated in docs/launch/GUMROAD-FOUNDER-PASS.md and on the /pricing Founding Member Pass card (`FOUNDER_PASS.redemptionBy`; the card stays hidden until the listing URL is set). The listing is still not created or published.
+
+## D-058 — Migration 0010: anon loses EXECUTE on three internal functions (2026-12-12)
+- `database/migrations/0010_revoke_anon_execute.sql` revokes EXECUTE on `handle_new_user()`, `set_updated_at()` and `is_admin()` from PUBLIC and anon (PUBLIC is how anon still had it after 0008). `is_admin()` is granted back to authenticated because RLS policies call it as the signed-in user. Triggers keep working: Postgres checks EXECUTE on a trigger function when the trigger is created, not when it fires (verified in tests). Idempotent. **Not run on Supabase**; apply by hand, then use the verification query in the file.
+
+## D-059 — Anonymous daily counts of crisis referrals (migration 0011) (2026-12-12)
+- **Decision (D):** keep anonymous aggregate counts for California SB 243 reporting. When a user's message triggers the crisis notice, the server calls `record_safety_event('crisis_referral')` with the user's own session, without waiting and ignoring errors, so chat is never slowed or broken.
+- **Data:** `safety_daily_counts(day, kind, count)` only. No user id, conversation, message, IP or time finer than the UTC day. RLS on; only admins (`is_admin()`) can read through the API, plus the service role; nobody writes the table directly. Signed-in users may only call the counting function; anon can't. A signed-in user could inflate the count by calling it directly; acceptable for an aggregate.
+- /safety says we keep these anonymous counts for legally required reporting. **Not run on Supabase.** Until 0011 is applied, counting is silently skipped.
+- Honest limit: the count is of crisis notices shown by our automatic detection, which can miss or over-trigger.

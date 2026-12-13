@@ -11,6 +11,8 @@ export const FOUNDER_PASS = {
   months: 12,
   planName: "Plus",
   refundDays: 30,
+  /** D-057: redemption opens by this date; if it doesn't, every buyer gets a full refund. */
+  redemptionBy: "January 31, 2027",
 } as const;
 
 /** The validated pass link, or null when the pass is off or the value isn't a plain https URL. */

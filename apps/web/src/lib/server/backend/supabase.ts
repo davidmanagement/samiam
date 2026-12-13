@@ -583,6 +583,14 @@ export function createSupabaseBackend(url: string, anonKey: string, serviceRoleK
         }
       : null,
     passes: serviceRoleKey ? supabasePasses(url, serviceRoleKey) : null,
+    recordSafetyEvent: async (kind, tokens) => {
+      // Anonymous aggregate count (D-059): only the kind is sent; the database stores day + kind + count.
+      try {
+        await client(tokens.accessToken).rpc("record_safety_event", { p_kind: kind });
+      } catch {
+        // Counting must never affect a conversation (for example before migration 0011 is applied).
+      }
+    },
   };
 }
 

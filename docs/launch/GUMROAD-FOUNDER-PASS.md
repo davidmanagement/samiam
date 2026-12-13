@@ -6,7 +6,7 @@
 - **Price:** $59, one payment. No subscription, no auto-renewal.
 - **What it is:** 12 months of SamIAm Plus (150 AI replies a day, 1,500 characters of AI voice read-aloud a day, everything in Free), starting the day you redeem your license key. The license key can be redeemed once, on one SamIAm account.
 - **Seats:** 100, ever. Turn on Gumroad's product limit of 100 so the cap is real.
-- **Refunds:** full refund within 30 days of purchase for any reason; full refund for everyone if redemption is not available by the date below. Set Gumroad's refund policy to 30 days.
+- **Refunds:** full refund within 30 days of purchase for any reason; full refund for everyone if redemption isn't open by **January 31, 2027** (D-057). Set Gumroad's refund policy to 30 days.
 - **Gumroad settings:** product type digital/license; **enable license keys** (one per sale); no Discover listing (Discover takes 30% instead of 10% + $0.50); minimum price $59, no pay-what-you-want.
 - **Net per pass after Gumroad:** $59 − 10% − $0.50 = **$52.60**. Worst-case cost to deliver 12 months of Plus is about $51.60; expected about $16.
 
@@ -27,11 +27,11 @@ SamIAm is an AI character app: you design a character with its own personality, 
 - This is an early product made by a very small team. Characters are AI and can be wrong; they are not professional advice or a crisis service.
 - Adults 18 and over only.
 - Plan allowances may change for new subscribers; yours will not get worse during your 12 months.
-- Refunds: ask within 30 days for a full refund. If we cannot open redemption by **[DATE: set when redemption is live; not more than 21 days after listing]**, every buyer gets a full refund.
+- Refunds: ask within 30 days for a full refund. Redemption opens by **January 31, 2027**. If it isn't open by then, every buyer gets a full refund.
 - Only 100 passes will be sold. The counter on this page is Gumroad's real count.
 - Prepared with AI assistance.
 
-**Receipt / delivery message:** "Thank you! Your license key is below. Sign in at https://samiam-gamma.vercel.app, open Settings, choose Redeem a pass, and paste the key. Questions or refunds: [support email, to be set by D]."
+**Receipt / delivery message:** "Thank you! Your license key is below. Sign in at https://samiam-gamma.vercel.app, open Settings, choose Redeem a pass, and paste the key. Questions or refunds: Hoss906@proton.me."
 
 ## How redemption works (built, tested, live in the app once configured)
 - **Where:** Settings > Founding Member Pass (only shown when `GUMROAD_FOUNDER_PRODUCT_ID` and `SUPABASE_SERVICE_ROLE_KEY` are set). The user pastes the key from their receipt.
@@ -46,6 +46,6 @@ SamIAm is an AI character app: you design a character with its own personality, 
 2. Create the Gumroad product with the settings above. **Enable license keys** in the product's Content tab; Gumroad shows the product id in the license key section (or the product's API id). Do not create it until the steps here are done, so nobody pays before redemption works.
 3. In Vercel set `GUMROAD_FOUNDER_PRODUCT_ID` (that id) and make sure `SUPABASE_SERVICE_ROLE_KEY` is set (server only). Redeploy.
 4. Test once end to end with a real key: buy a pass yourself and refund it afterwards (or use a 100%-off discount code if Gumroad allows one for this product), redeem it in Settings, and confirm the Plan line says Plus.
-5. Set the redemption date in the listing text above, and a support email (D's decision).
+5. Done (Dec 12, 2026): redemption date January 31, 2027 and support email Hoss906@proton.me are set above (D-056, D-057).
 6. Set `NEXT_PUBLIC_FOUNDER_PASS_URL` in Vercel to the listing URL; the card then appears on /pricing.
 7. Post about it only with D's approval of the exact text.

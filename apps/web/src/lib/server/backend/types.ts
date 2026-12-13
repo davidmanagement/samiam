@@ -190,4 +190,11 @@ export interface Backend {
   passes?: PassAdmin | null;
   /** Cross-instance rate limiting; null when not available (migration 0008 + service role key). */
   rateLimit: DurableRateLimit | null;
+  /**
+   * Anonymous daily safety counters (migration 0011, D-059). Sends only the kind; never awaited by chat, never throws.
+   * Absent on backends that don't keep counters (local dev store).
+   */
+  recordSafetyEvent?: (kind: SafetyEventKind, tokens: SessionTokens) => Promise<void>;
 }
+
+export type SafetyEventKind = "crisis_referral";

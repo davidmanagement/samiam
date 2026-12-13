@@ -39,6 +39,7 @@ export default async function SafetyPage() {
           <li>If a message you send suggests suicide or self-harm, SamIAm never blocks or scolds you. We show a message with <strong>call or text 988</strong> (the Suicide &amp; Crisis Lifeline in the US) and tell you to contact local emergency services elsewhere.</li>
           <li>The character is told to step out of role-play, to respond with care, to remind you it is an AI, and to encourage you to reach a real person through those resources.</li>
           <li>We don&apos;t build memories from those messages.</li>
+          <li>We keep anonymous counts of how often these crisis resources are shown, per day only, for reporting that laws such as California&apos;s SB 243 require. These counts contain no account, no message and nothing that links them to you.</li>
           <li>Characters and replies that encourage suicide or self-harm, or explain how to do it, are blocked, both when a character is created and while it talks.</li>
         </ul>
         <p>

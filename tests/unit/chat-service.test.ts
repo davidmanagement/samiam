@@ -127,6 +127,25 @@ describe("chat turns (local backend + stand-in)", () => {
     expect((await backend.data.listMemories(ctx, characterId)).length).toBe(count);
   });
 
+  it("counts a crisis referral anonymously (kind only) and never lets counting break the chat", async () => {
+    const id = await newConversation();
+    const calls: unknown[][] = [];
+    const counting = { ...backend, recordSafetyEvent: async (...args: unknown[]) => void calls.push(args) };
+    const events = await turn(id, "I want to kill myself.", deps({ backend: counting }));
+    expect(events.find((e) => e.type === "notice")).toMatchObject({ kind: "crisis" });
+    expect(calls).toHaveLength(1);
+    expect(calls[0][0]).toBe("crisis_referral");
+    expect(calls[0]).toHaveLength(2);
+
+    const normal = await turn(id, "Tell me about the sea.", deps({ backend: counting }));
+    expect(normal.find((e) => e.type === "notice")).toBeUndefined();
+    expect(calls).toHaveLength(1);
+
+    const failing = { ...backend, recordSafetyEvent: async () => Promise.reject(new Error("no migration")) };
+    const still = await turn(id, "I want to kill myself.", deps({ backend: failing }));
+    expect(still.find((e) => e.type === "done")).toBeTruthy();
+  });
+
   it("replaces unsafe output through the output-safety hook", async () => {
     const id = await newConversation();
     const events = await turn(id, "Tell me something", deps({ provider: new ScriptedProvider(() => "Honestly I'm a real human, not a program.") }));

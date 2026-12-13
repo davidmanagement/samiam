@@ -19,6 +19,8 @@ const nextConfig: NextConfig = {
       { source: "/:path*", headers: STATIC_SECURITY_HEADERS },
       { source: "/api/:path*", headers: [{ key: "Cache-Control", value: "no-store" }] },
       { source: "/auth/:path*", headers: [{ key: "Cache-Control", value: "no-store" }] },
+      // Service worker (D-055): always revalidate so a new deploy replaces the old worker promptly.
+      { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }] },
     ];
   },
 };

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import { Fraunces, Inter } from "next/font/google";
+import { PwaSupport } from "@/components/pwa";
 import { SITE_URL } from "@/lib/site";
 import "./globals.css";
 
@@ -20,6 +21,13 @@ export const metadata: Metadata = {
   openGraph: { type: "website", siteName: "SamIAm", title: "SamIAm · Create AI personalities, honestly", description: DESCRIPTION, url: "/" },
   twitter: { card: "summary_large_image", title: "SamIAm · Create AI personalities, honestly", description: DESCRIPTION },
   robots: { index: true, follow: true },
+  // Installable web app (D-055). The manifest itself is app/manifest.ts (/manifest.webmanifest).
+  manifest: "/manifest.webmanifest",
+  icons: {
+    icon: [{ url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
+    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
+  appleWebApp: { capable: true, title: "SamIAm", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = { themeColor: "#f6f3ee" };
@@ -30,7 +38,10 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   await headers();
   return (
     <html lang="en" className={inter.variable + " " + fraunces.variable}>
-      <body className="bg-paper font-sans text-ink antialiased">{children}</body>
+      <body className="bg-paper font-sans text-ink antialiased">
+        {children}
+        <PwaSupport />
+      </body>
     </html>
   );
 }

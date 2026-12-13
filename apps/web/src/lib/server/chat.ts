@@ -173,7 +173,11 @@ export async function* runChatTurn(ctx: AuthedContext, conversationId: string, r
   yield { type: "accepted", message: userMessage.value, used: used + 1, cap };
   const crisis = check.action === "crisis";
   const minor = check.action === "minor";
-  if (crisis) yield { type: "notice", kind: "crisis", message: CRISIS_RESOURCES_TEXT };
+  if (crisis) {
+    // Anonymous daily count for legally required reporting (D-059): only the kind is recorded, never who or what.
+    void deps.backend.recordSafetyEvent?.("crisis_referral", ctx.tokens).catch(() => undefined);
+    yield { type: "notice", kind: "crisis", message: CRISIS_RESOURCES_TEXT };
+  }
   if (minor) yield { type: "notice", kind: "minor", message: MINOR_NOTICE_TEXT };
 
   const helpers = deps.helpers();
