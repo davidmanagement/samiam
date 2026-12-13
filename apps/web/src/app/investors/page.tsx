@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { DeckRequestForm } from "@/components/deck-request-form";
 import { SiteShell } from "@/components/site-shell";
 import { getCurrentContext } from "@/lib/server/session";
@@ -99,7 +100,7 @@ export default async function InvestorsPage() {
             <li>
               <strong>Creator marketplace (planned, not built):</strong> creators could offer authorized AI companions of themselves to their fans. SamIAm would keep 30%
               and the creator would receive 70%. Only a creator&apos;s own likeness and voice, with that creator&apos;s verified authorization, would be allowed, and the AI would be
-              labeled as AI in every chat. Fans could never make a creator&apos;s voice say words the fan writes.
+              labeled as AI in every chat. Creators can join the waitlist on our <Link href="/creators">Creators page</Link>. Fans could never make a creator&apos;s voice say words the fan writes.
             </li>
             <li><strong>Business licensing (upside, not built):</strong> a white-label companion for senior-living and wellbeing programs, priced per seat.</li>
           </ul>
