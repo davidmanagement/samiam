@@ -11,8 +11,8 @@ const TRANSCRIPT = [
 ];
 
 const CODE_SPOKEN = "davidmanagement dot github dot io slash humility code";
-const CODE_URL = "https://davidmanagement.github.io/humility-code/";
-const CODE_LABEL = "davidmanagement.github.io/humility-code";
+const CODE_URL = "https://humilitycode.github.io/";
+const CODE_LABEL = "humilitycode.github.io";
 
 /** Renders a transcript paragraph, turning the spoken Humility Code address into a real link. */
 function TranscriptParagraph({ text }: { text: string }) {

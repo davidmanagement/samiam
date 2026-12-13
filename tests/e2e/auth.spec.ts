@@ -26,9 +26,9 @@ test("landing page shows the founder welcome video, muted and autoplaying, with 
   await page.getByText("Read transcript").click();
   await expect(page.getByText("Hi, I'm David Findley, founder of SamIAm.", { exact: false })).toBeVisible();
   await expect(page.getByText("The Humility Code is being", { exact: false })).toBeVisible();
-  const codeLink = page.getByRole("link", { name: "davidmanagement.github.io/humility-code" });
+  const codeLink = page.getByRole("link", { name: "humilitycode.github.io" });
   await expect(codeLink).toBeVisible();
-  await expect(codeLink).toHaveAttribute("href", "https://davidmanagement.github.io/humility-code/");
+  await expect(codeLink).toHaveAttribute("href", "https://humilitycode.github.io/");
   await expect(page.getByRole("link", { name: "Go to your dashboard" })).toHaveCount(0);
   const res = await page.request.get("/welcome-v2.mp4");
   expect(res.status()).toBe(200);

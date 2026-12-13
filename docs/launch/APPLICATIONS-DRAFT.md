@@ -13,7 +13,7 @@
 
 I could not see the form fields (the application page loads empty without a browser), so these answers cover the usual questions.
 
-**Describe your startup.** SamIAm lets adults create AI characters with their own personality, voice and memory, and talk with them by text and voice. Every character is clearly labeled as AI, and the product is built around consent, privacy and honesty (public principles: https://davidmanagement.github.io/humility-code/). The app is live today with sign-up, character creation, chat and ElevenLabs read-aloud.
+**Describe your startup.** SamIAm lets adults create AI characters with their own personality, voice and memory, and talk with them by text and voice. Every character is clearly labeled as AI, and the product is built around consent, privacy and honesty (public principles: https://humilitycode.github.io/). The app is live today with sign-up, character creation, chat and ElevenLabs read-aloud.
 
 **Team.** One founder, David Findley (USMC veteran, Michigan-licensed builder), with an AI-assisted development workflow. No employees. No outside funding.
 

@@ -22,7 +22,7 @@ export default async function CreatorsPage() {
           <p className="mt-3 text-sm text-muted">Prepared with AI assistance</p>
           <p className="mt-4 text-lg">
             SamIAm plans to let creators offer fans an AI version of themselves, built under{" "}
-            <a className="underline underline-offset-4" href="https://davidmanagement.github.io/humility-code/">The Humility Code</a>. The program is{" "}
+            <a className="underline underline-offset-4" href="https://humilitycode.github.io/">The Humility Code</a>. The program is{" "}
             <strong>planned, not live</strong>. This page is a waitlist and application only. We don&apos;t collect likeness, voice, photos or payment details here.
           </p>
         </header>

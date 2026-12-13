@@ -10,7 +10,7 @@ export const FOOTER_LINKS = [
   { href: "/contact", label: "Contact" },
   { href: "/creators", label: "Creators" },
   { href: "/investors", label: "Investors" },
-  { href: "https://davidmanagement.github.io/humility-code/", label: "The Humility Code" },
+  { href: "https://humilitycode.github.io/", label: "The Humility Code" },
 ];
 
 export function SiteFooter() {

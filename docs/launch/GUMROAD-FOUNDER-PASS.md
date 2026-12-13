@@ -17,7 +17,7 @@
 **Short description:** Help us open SamIAm and get 12 months of the Plus plan for $59 (about half the usual $119.88). One payment, no renewal. Limited to 100 passes.
 
 **Body:**
-SamIAm is an AI character app: you design a character with its own personality, voice and memory, then talk with it. Every character is clearly labeled as AI. No real person's face or voice is used without their documented consent. It is built under The Humility Code (https://davidmanagement.github.io/humility-code/).
+SamIAm is an AI character app: you design a character with its own personality, voice and memory, then talk with it. Every character is clearly labeled as AI. No real person's face or voice is used without their documented consent. It is built under The Humility Code (https://humilitycode.github.io/).
 
 **Where things stand today (December 2026):** the app is live and free to use at https://samiam-gamma.vercel.app. Paid plans are not open yet, which is what this pass is for. You are paying in advance to help us launch them.
 

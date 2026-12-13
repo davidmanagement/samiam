@@ -16,7 +16,7 @@ Free to start → https://samiam-gamma.vercel.app
 
 2/ You shape the personality: background, tone, boundaries, topics to avoid. It remembers what matters, and you can see and delete every memory.
 
-3/ It's built under The Humility Code: admit limits, refuse deception, protect people. https://davidmanagement.github.io/humility-code/
+3/ It's built under The Humility Code: admit limits, refuse deception, protect people. https://humilitycode.github.io/
 
 4/ Free plan: 25 replies a day. Plus ($9.99) and Pro ($24.99) add more conversations and AI voice read-aloud. Adults 18+.
 

@@ -82,7 +82,7 @@ export default async function InvestorsPage() {
           <h2 id="values" className="font-display text-2xl">Our values: The Humility Code</h2>
           <p className="mt-3">
             SamIAm is built under{" "}
-            <a className="underline underline-offset-4" href="https://davidmanagement.github.io/humility-code/">The Humility Code</a>: admit limits, restrain power, refuse
+            <a className="underline underline-offset-4" href="https://humilitycode.github.io/">The Humility Code</a>: admit limits, restrain power, refuse
             deception, protect people from harm, and make love known. In the product that means:
           </p>
           <ul className="mt-3 list-disc space-y-1 pl-6">

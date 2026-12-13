@@ -84,7 +84,7 @@ export default async function SafetyPage() {
           . Please don&apos;t post conversation content in public issues. We review safety reports and use them to improve these protections.
         </p>
         <p className="text-sm text-muted">
-          SamIAm is built under <a href="https://davidmanagement.github.io/humility-code/">The Humility Code</a>: admit limits, refuse deception, protect people. Prepared with AI assistance.
+          SamIAm is built under <a href="https://humilitycode.github.io/">The Humility Code</a>: admit limits, refuse deception, protect people. Prepared with AI assistance.
         </p>
       </Prose>
     </SiteShell>
