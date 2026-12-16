@@ -11,7 +11,7 @@
 **Pricing:** Free; paid plans $9.99 and $24.99/month
 
 **First comment (maker):**
-Hi Product Hunt! I'm David. I built SamIAm because I wanted AI characters that are fun and useful without pretending to be people. A few things we do differently:
+Hi Product Hunt! I'm Sam. I built SamIAm because I wanted AI characters that are fun and useful without pretending to be people. A few things we do differently:
 - Every character says it's AI, everywhere, and admits it if asked.
 - You can see and delete everything a character remembers about you.
 - No real person's face or voice without their documented consent. (The welcome video is an AI avatar of me, made with my permission.)

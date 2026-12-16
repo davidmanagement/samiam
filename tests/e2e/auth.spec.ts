@@ -20,11 +20,11 @@ test("landing page shows the founder welcome video, muted and autoplaying, with 
   await expect(video).toHaveAttribute("src", "/welcome-v2.mp4");
   await expect(video).toHaveAttribute("poster", "/welcome-v2-poster.jpg");
   await expect(
-    page.getByText("AI-generated avatar and voice of founder David Findley, used with his permission."),
+    page.getByText("AI-generated avatar and voice of founder Sam, used with his permission."),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "Tap for sound" })).toBeVisible();
   await page.getByText("Read transcript").click();
-  await expect(page.getByText("Hi, I'm David Findley, founder of SamIAm.", { exact: false })).toBeVisible();
+  await expect(page.getByText("Hi, I'm Sam, founder of SamIAm.", { exact: false })).toBeVisible();
   await expect(page.getByText("The Humility Code is being", { exact: false })).toBeVisible();
   const codeLink = page.getByRole("link", { name: "humilitycode.github.io" });
   await expect(codeLink).toBeVisible();

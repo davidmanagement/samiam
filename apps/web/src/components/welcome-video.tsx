@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 const TRANSCRIPT = [
-  "Hi, I'm David Findley, founder of SamIAm. This video uses an AI version of my face and voice, made with my permission.",
+  "Hi, I'm Sam, founder of SamIAm. This video uses an AI version of my face and voice, made with my permission.",
   "SamIAm is where you create your own AI characters and talk with them by text or voice. They remember your conversations, and you can review or delete that any time.",
   "I built SamIAm to be honest about what AI is. Every character is labeled as an AI and says so if you ask. We protect privacy and require consent, and for now it's adults only.",
   "The Humility Code is being written into all of SamIAm's programs as a living constitution for how our AI behaves: honest about its limits, restrained in its power, never deceptive, protecting people, and making love known. You can read it at davidmanagement dot github dot io slash humility code.",
@@ -100,7 +100,7 @@ export function WelcomeVideo() {
           playsInline
           preload="auto"
           controls={soundOn || blocked || nativeControls}
-          aria-label="Welcome video from founder David Findley (AI-generated avatar and voice)"
+          aria-label="Welcome video from the founder, Sam (AI-generated avatar and voice)"
         />
         {!soundOn && !blocked && !nativeControls && (
           <button
@@ -128,7 +128,7 @@ export function WelcomeVideo() {
         )}
       </div>
       <figcaption className="mt-3 text-center text-xs text-muted">
-        AI-generated avatar and voice of founder David Findley, used with his permission.
+        AI-generated avatar and voice of founder Sam, used with his permission.
       </figcaption>
       <details className="mt-2 text-sm text-muted" onToggle={(e) => setTranscriptOpen(e.currentTarget.open)}>
         <summary className="cursor-pointer text-center text-xs font-medium text-ink">Read transcript</summary>

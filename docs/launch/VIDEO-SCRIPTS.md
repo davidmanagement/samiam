@@ -1,6 +1,6 @@
 # Short-video scripts — DRAFTS (not produced or posted)
 
-Each is 20–30 seconds, vertical 9:16, captions on. Any shot of the founder's face or voice is the authorized AI avatar and must carry the on-screen caption "AI-generated avatar and voice of David Findley, used with permission." Every character on screen keeps its "AI character" label.
+Each is 20–30 seconds, vertical 9:16, captions on. Any shot of the founder's face or voice is the authorized AI avatar and must carry the on-screen caption "AI-generated avatar and voice of Sam, used with permission." Every character on screen keeps its "AI character" label.
 
 ## 1. "Build a character in 30 seconds"
 - 0–3s: screen recording, hook text: "I made an AI lighthouse keeper in 30 seconds."
