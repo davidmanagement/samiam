@@ -10,32 +10,22 @@ test("landing page presents the product and its AI-honesty principles", async ({
   await expect(page.getByText("AI character").first()).toBeVisible();
 });
 
-test("landing page shows the founder welcome video, muted and autoplaying, with the AI disclosure", async ({ page }) => {
+test("landing page does not show the founder welcome video, and the video and poster are not served (D-063)", async ({ page }) => {
   await page.goto("/");
-  const video = page.locator('[data-testid="welcome-video"] video');
-  await expect(video).toHaveCount(1);
-  await expect(video).toHaveAttribute("autoplay", "");
-  await expect(video).toHaveJSProperty("muted", true);
-  await expect(video).toHaveAttribute("playsinline", "");
-  await expect(video).toHaveAttribute("src", "/welcome-v2.mp4");
-  await expect(video).toHaveAttribute("poster", "/welcome-v2-poster.jpg");
-  await expect(
-    page.getByText("AI-generated avatar and voice of founder Sam, used with his permission."),
-  ).toBeVisible();
-  await expect(page.getByRole("button", { name: "Tap for sound" })).toBeVisible();
-  await page.getByText("Read transcript").click();
-  await expect(page.getByText("Hi, I'm Sam, founder of SamIAm.", { exact: false })).toBeVisible();
-  await expect(page.getByText("The Humility Code is being", { exact: false })).toBeVisible();
-  const codeLink = page.getByRole("link", { name: "humilitycode.github.io" });
-  await expect(codeLink).toBeVisible();
-  await expect(codeLink).toHaveAttribute("href", "https://humilitycode.github.io/");
-  await expect(page.getByRole("link", { name: "Go to your dashboard" })).toHaveCount(0);
-  const res = await page.request.get("/welcome-v2.mp4");
-  expect(res.status()).toBe(200);
-  expect(res.headers()["content-type"]).toContain("video/mp4");
+  await expect(page.locator('[data-testid="welcome-video"]')).toHaveCount(0);
+  await expect(page.locator("video")).toHaveCount(0);
+  await expect(page.getByText("Read transcript")).toHaveCount(0);
+  await expect(page.getByText("Tap for sound")).toHaveCount(0);
+  await expect(page.getByText("AI character").first()).toBeVisible();
+  const html = await page.content();
+  expect(html).not.toContain("welcome-v2");
+  for (const path of ["/welcome-v2.mp4", "/welcome-v2-poster.jpg"]) {
+    const res = await page.request.get(path);
+    expect(res.status()).toBe(404);
+  }
 });
 
-test("signed-in users see the homepage with the welcome video and a dashboard button", async ({ page }) => {
+test("signed-in users see the homepage without the welcome video and with a dashboard button", async ({ page }) => {
   const email = uniqueEmail("home");
   await page.goto("/signup");
   await page.getByLabel("Display name").fill("Home Visitor");
@@ -50,9 +40,7 @@ test("signed-in users see the homepage with the welcome video and a dashboard bu
   await page.goto("/");
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("worth talking to");
-  const video = page.locator('[data-testid="welcome-video"] video');
-  await expect(video).toHaveAttribute("src", "/welcome-v2.mp4");
-  await expect(video).toHaveJSProperty("muted", true);
+  await expect(page.locator("video")).toHaveCount(0);
   const dash = page.getByRole("link", { name: "Go to your dashboard" });
   await expect(dash.first()).toBeVisible();
   await expect(page.getByRole("link", { name: "Create your account" })).toHaveCount(0);

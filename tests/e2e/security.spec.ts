@@ -44,9 +44,19 @@ test("every page ships strict security headers and a nonce-based CSP that doesn'
   expect(h["referrer-policy"]).toBe("strict-origin-when-cross-origin");
   expect(h["permissions-policy"]).toContain("camera=()");
   expect(h["x-powered-by"]).toBeUndefined();
-  // Next.js's own scripts carry the nonce, and the page still hydrates (the video's tap-for-sound button is interactive React).
+  // Next.js's own scripts carry the nonce, and the page still hydrates: the install hint (interactive React) appears
+  // once the page's client code handles Chrome's install event. (The founder welcome video's button was used before D-063.)
   expect(await page.locator("script[nonce]").count()).toBeGreaterThan(0);
-  await expect(page.getByRole("button", { name: "Tap for sound" })).toBeVisible();
+  const installHint = page.getByTestId("install-prompt");
+  await expect(installHint).toHaveCount(0);
+  await expect(async () => {
+    await page.evaluate(() => {
+      const e = new Event("beforeinstallprompt", { cancelable: true });
+      Object.assign(e, { prompt: async () => undefined, userChoice: Promise.resolve({ outcome: "dismissed" }) });
+      window.dispatchEvent(e);
+    });
+    await expect(installHint).toBeVisible({ timeout: 1000 });
+  }).toPass();
   for (const p of ["/pricing", "/security", "/signup", "/login", "/forgot-password"]) {
     const r = await page.goto(p);
     expect(r!.headers()["content-security-policy"], p).toContain("nonce-");
